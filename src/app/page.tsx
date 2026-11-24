@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import Image from "next/image";
 import Link from "next/link";
 import { AnimatedCRC } from "@/components/animated-number";
 import { Icon } from "@/components/icons";
@@ -48,9 +49,12 @@ export default async function Dashboard() {
   return (
     <div className="stagger space-y-4">
       <header className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm text-muted">Quincena {q.label}</p>
-          <h1 className="text-xl font-bold">Auto Finanzas</h1>
+        <div className="flex min-w-0 items-center gap-3">
+          <Image src="/logo.svg" alt="" width={40} height={40} priority unoptimized className="size-10 shrink-0 rounded-xl" />
+          <div className="min-w-0">
+            <p className="truncate text-sm text-muted">Quincena {q.label}</p>
+            <h1 className="text-xl font-bold">Auto Finanzas</h1>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <ThemeToggle initial={parseTheme(jar.get(THEME_COOKIE)?.value)} />

@@ -14,8 +14,8 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  // Todo excepto login, PWA, íconos, estáticos y las API con token propio.
+  // Todo excepto login, PWA (manifiesto, sw, página offline, íconos, logo), estáticos y las API con token propio.
   matcher: [
-    "/((?!login|manifest\\.webmanifest|sw\\.js|icons/|favicon\\.ico|apple-icon|icon|api/auth/|api/ingest/|api/cron/|_next/static|_next/image).*)",
+    "/((?!login|manifest\\.webmanifest|sw\\.js|offline\\.html|icons/|icon\\.svg|favicon\\.ico|apple-touch-icon|logo\\.svg|api/auth/|api/ingest/|api/cron/|_next/static|_next/image).*)",
   ],
 };

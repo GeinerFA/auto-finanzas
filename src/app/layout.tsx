@@ -1,16 +1,31 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { BottomNav } from "@/components/bottom-nav";
+import { RegisterServiceWorker } from "@/components/pwa/register-service-worker";
+import { StandaloneZoomLock } from "@/components/pwa/standalone-zoom-lock";
+import { appTouchIcon } from "@/config/touch-icons";
 import { SESSION_COOKIE } from "@/lib/session";
 import { parseTheme, THEME_COLORS, THEME_COOKIE } from "@/lib/theme";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "Auto Finanzas",
-  description: "Presupuesto quincenal y cierre diario de gastos",
-  appleWebApp: { capable: true, title: "AutoFinanzas", statusBarStyle: "default" },
-  formatDetection: { telephone: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+  return {
+    title: "Auto Finanzas",
+    description: "Presupuesto quincenal y cierre diario de gastos",
+    applicationName: "Auto Finanzas",
+    // iOS: con tema oscuro la barra es translúcida (el contenido ya respeta safe-area-inset-top);
+    // con tema claro o del sistema, "default" deja que iOS use el theme-color.
+    appleWebApp: {
+      capable: true,
+      title: "AutoFinanzas",
+      statusBarStyle: theme === "dark" ? "black-translucent" : "default",
+    },
+    // Incrustado para que "Agregar a inicio" nunca muestre una letra en vez del ícono.
+    icons: { apple: [{ url: appTouchIcon, sizes: "180x180", type: "image/png" }] },
+    formatDetection: { telephone: false, address: false, email: false },
+  };
+}
 
 export async function generateViewport(): Promise<Viewport> {
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
@@ -42,6 +57,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {children}
         </main>
         {loggedIn && <BottomNav />}
+        <RegisterServiceWorker />
+        <StandaloneZoomLock />
       </body>
     </html>
   );

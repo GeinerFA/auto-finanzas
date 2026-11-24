@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import Image from "next/image";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 
@@ -24,9 +25,15 @@ export default async function LoginPage({
         <ThemeToggle initial={theme} />
       </div>
       <div className="mb-8 animate-fade-up text-center">
-        <div className="mx-auto mb-3 flex size-16 animate-pop shadow-lg shadow-brand/30 items-center justify-center rounded-2xl bg-brand text-3xl font-bold text-brand-ink">
-          ₡
-        </div>
+        <Image
+          src="/logo.svg"
+          alt=""
+          width={72}
+          height={72}
+          priority
+          unoptimized
+          className="mx-auto mb-3 size-18 animate-pop rounded-[1.1rem] shadow-lg shadow-[#34d399]/30"
+        />
         <h1 className="text-2xl font-bold">Auto Finanzas</h1>
         <p className="text-sm text-muted">Tu presupuesto quincenal</p>
       </div>

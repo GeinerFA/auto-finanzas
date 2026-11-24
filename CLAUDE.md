@@ -84,7 +84,13 @@ src/
     manifest.ts              # Manifest PWA
   db/schema.ts, db/index.ts  # Drizzle + Neon
   lib/                       # periods, money, auth, push, validation
-public/sw.js                 # Service worker (push + notificationclick)
+  components/pwa/            # RegisterServiceWorker (solo prod) + StandaloneZoomLock
+  config/touch-icons.ts      # Ícono de iOS como data: URI (generado, no editar)
+media/                       # FUENTE ÚNICA de íconos y logo (logo.svg, icon-*, apple-touch-icon, badge, favicon)
+public/sw.js                 # Service worker: offline.html (network-only) + push + notificationclick
+public/offline.html          # Página sin conexión autocontenida
+public/icons/, public/apple-touch-icon*.png, public/logo.svg   # Copiados desde media/ (no editar a mano)
+PWA.md                       # Guía de la configuración PWA que sigue este proyecto
 docs/atajo-apple-pay.md
 ```
 
@@ -97,6 +103,7 @@ npm run db:generate    # generar migración desde schema.ts
 npm run db:migrate     # aplicar migraciones en Neon
 npm run db:seed        # categorías por defecto
 npm run vapid          # generar llaves VAPID
+npm run pwa:icons      # copiar íconos desde media/ (luego subir ICONS_VERSION en manifest.ts)
 npm run lint && npm run typecheck
 ```
 
@@ -107,7 +114,9 @@ npm run lint && npm run typecheck
 - Mutaciones con **Server Actions** + `revalidatePath`. API routes solo para auth (OAuth), cron, webhook y push.
 - Validar con Zod en el borde; nunca confiar en el cliente.
 - No guardar números de tarjeta ni de cuenta. Del Atajo solo se guarda comercio, monto, moneda y nombre de la tarjeta.
-- Sin emojis en la UI ni en los datos; para íconos usar SVG inline.
+- Sin emojis en la UI ni en los datos; para íconos de interfaz usar SVG inline.
+- Logo e íconos de la app salen **solo de `media/`**: para cambiarlos, reemplazar ahí y correr `npm run pwa:icons`. No usar `app/apple-icon.*` (compite con el ícono de iOS incrustado).
+- PWA según `PWA.md`: el service worker no cachea páginas ni datos (los montos siempre vienen frescos); al cambiar `offline.html` subir la versión de `CACHE` en `sw.js`.
 - Commits pequeños en español, estilo convencional (`feat:`, `fix:`).
 
 ## Roadmap

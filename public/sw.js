@@ -1,7 +1,32 @@
-/* Service worker de Auto Finanzas: push + notificationclick. */
+/* Service worker de Auto Finanzas: página sin conexión + notificaciones push. */
 
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+const CACHE = "autofinanzas-offline-v1"; // subir la versión al cambiar offline.html o lo precacheado
+const OFFLINE_URL = "/offline.html";
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((cache) => cache.addAll([OFFLINE_URL, "/icons/icon-192.png"]))
+      .then(() => self.skipWaiting()), // activa la versión nueva sin esperar a cerrar pestañas
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim()), // toma control de las pestañas ya abiertas
+  );
+});
+
+// Network-only con respaldo offline: solo intercepta cargas de página.
+// Nada de datos en caché: los montos siempre vienen frescos del servidor.
+self.addEventListener("fetch", (event) => {
+  if (event.request.mode !== "navigate") return;
+  event.respondWith(fetch(event.request).catch(() => caches.match(OFFLINE_URL)));
+});
 
 self.addEventListener("push", (event) => {
   let data = {};
