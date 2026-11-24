@@ -71,10 +71,3 @@ export const METHOD_LABELS: Record<PaymentMethod, string> = {
   transferencia: "Transferencia",
 };
 
-export const METHOD_EMOJI: Record<PaymentMethod, string> = {
-  apple_pay: "📱",
-  efectivo: "💵",
-  sinpe: "📲",
-  tarjeta: "💳",
-  transferencia: "🏦",
-};

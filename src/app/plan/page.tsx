@@ -85,7 +85,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           return (
             <div key={catId}>
               <p className="mb-1 text-sm font-medium">
-                {cat?.emoji} {cat?.name ?? "Sin categoría"}
+                {cat?.name ?? "Sin categoría"}
                 <span className="ml-1 text-muted">· {formatCRC(items.reduce((s, r) => s + r.month, 0))}/mes</span>
               </p>
               <ul className="divide-y divide-line rounded-xl border border-line">
@@ -118,7 +118,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
 
       <section className="card">
         <h2 className="mb-3 font-semibold">Agregar gasto planeado</h2>
-        <PlannedForm categories={categories.map((c) => ({ id: c.id, name: c.name, emoji: c.emoji }))} />
+        <PlannedForm categories={categories.map((c) => ({ id: c.id, name: c.name }))} />
       </section>
     </div>
   );

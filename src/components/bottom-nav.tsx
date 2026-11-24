@@ -3,11 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+/** Íconos de trazo (24×24), heredan el color del texto. */
+const ICONS = {
+  home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
+  plus: "M12 5v14M5 12h14",
+  moon: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
+  calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+} as const;
+
 const items = [
-  { href: "/", label: "Inicio", icon: "🏠" },
-  { href: "/gastos/nuevo", label: "Registrar", icon: "➕" },
-  { href: "/cierre", label: "Cierre", icon: "🌙" },
-  { href: "/plan", label: "Plan", icon: "🗓️" },
+  { href: "/", label: "Inicio", icon: ICONS.home },
+  { href: "/gastos/nuevo", label: "Registrar", icon: ICONS.plus },
+  { href: "/cierre", label: "Cierre", icon: ICONS.moon },
+  { href: "/plan", label: "Plan", icon: ICONS.calendar },
 ];
 
 export function BottomNav() {
@@ -22,11 +30,20 @@ export function BottomNav() {
             <li key={it.href}>
               <Link
                 href={it.href}
-                className={`flex flex-col items-center gap-0.5 py-2.5 text-xs ${on ? "font-semibold text-brand" : "text-muted"}`}
+                className={`flex flex-col items-center gap-1 py-2.5 text-xs ${on ? "font-semibold text-brand" : "text-muted"}`}
               >
-                <span className="text-xl leading-none" aria-hidden>
-                  {it.icon}
-                </span>
+                <svg
+                  viewBox="0 0 24 24"
+                  className="size-6"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={on ? 2.2 : 1.8}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden
+                >
+                  <path d={it.icon} />
+                </svg>
                 {it.label}
               </Link>
             </li>

@@ -17,8 +17,8 @@ El dueño usa **Windows (PC), macOS (MacBook Air 2015, Monterey) e iOS (iPhone)*
 ## Reglas de dominio
 
 ### Usuario y auth
-- Un solo usuario. No hay registro. Login con contraseña contra `AUTH_PASSWORD_HASH` (bcrypt) → cookie `session` (JWT HS256, `httpOnly`, `secure`, `sameSite=lax`, 30 días).
-- `src/middleware.ts` protege todo excepto `/login`, `/manifest.webmanifest`, `/sw.js`, íconos y `/api/ingest/*` + `/api/cron/*` (estos usan su propio token).
+- Un solo usuario. No hay registro. **Login con Google** (OAuth 2.0 + OIDC, PKCE, hecho a mano con `jose` en `src/lib/google.ts`): solo entran los correos de `AUTH_ALLOWED_EMAILS` con `email_verified`. Rutas `/api/auth/google` (inicio) y `/api/auth/google/callback`. Luego → cookie `session` (JWT HS256, `httpOnly`, `secure`, `sameSite=lax`, 30 días).
+- `src/middleware.ts` protege todo excepto `/login`, `/manifest.webmanifest`, `/sw.js`, íconos, `/api/auth/*` y `/api/ingest/*` + `/api/cron/*` (estos usan su propio token).
 
 ### Dinero
 - Montos se guardan como **enteros en la unidad mínima**: colones (CRC) sin decimales prácticos → se guarda en céntimos igual que USD (`amount_minor`, bigint). **Nunca usar floats.**
@@ -66,7 +66,7 @@ El dueño usa **Windows (PC), macOS (MacBook Air 2015, Monterey) e iOS (iPhone)*
 src/
   app/
     page.tsx                 # Dashboard de la quincena actual
-    login/                   # Login de contraseña
+    login/                   # Botón "Continuar con Google"
     gastos/nuevo/            # Registro rápido
     cierre/                  # Cierre diario
     plan/                    # Ingreso mensual + gastos planeados (mensual/quincenal/semanal/diario)
@@ -74,6 +74,7 @@ src/
     api/
       cron/daily-reminder/   # Vercel Cron
       ingest/apple-pay/      # Webhook del Atajo de iOS
+      auth/google/           # Login con Google (inicio + callback)
       push/subscribe/        # Guardar / borrar suscripción push
     manifest.ts              # Manifest PWA
   db/schema.ts, db/index.ts  # Drizzle + Neon
@@ -91,7 +92,6 @@ npm run db:generate    # generar migración desde schema.ts
 npm run db:migrate     # aplicar migraciones en Neon
 npm run db:seed        # categorías por defecto
 npm run vapid          # generar llaves VAPID
-npm run hash -- "contraseña"   # generar AUTH_PASSWORD_HASH (sale en base64: .env expande los "$" del bcrypt)
 npm run lint && npm run typecheck
 ```
 
@@ -99,9 +99,10 @@ npm run lint && npm run typecheck
 
 - Nombre de la app: **Auto Finanzas** (manifest `name`; `short_name`: "AutoFinanzas"). UI y textos en **español de Costa Rica** (voseo: "Registrá", "Revisá").
 - Mobile-first: diseñar primero para iPhone; respetar `env(safe-area-inset-*)`.
-- Mutaciones con **Server Actions** + `revalidatePath`. API routes solo para cron, webhook y push.
+- Mutaciones con **Server Actions** + `revalidatePath`. API routes solo para auth (OAuth), cron, webhook y push.
 - Validar con Zod en el borde; nunca confiar en el cliente.
 - No guardar números de tarjeta ni de cuenta. Del Atajo solo se guarda comercio, monto, moneda y nombre de la tarjeta.
+- Sin emojis en la UI ni en los datos; para íconos usar SVG inline.
 - Commits pequeños en español, estilo convencional (`feat:`, `fix:`).
 
 ## Roadmap

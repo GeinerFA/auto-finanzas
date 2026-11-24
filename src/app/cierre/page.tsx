@@ -3,7 +3,7 @@ import Link from "next/link";
 import { db } from "@/db";
 import { dailyCloses, transactions, type PaymentMethod } from "@/db/schema";
 import { getCategories, getDailyClose, getTransactionsInRange, latestFxRate, txCRC } from "@/lib/data";
-import { formatCRC, formatMoney, METHOD_EMOJI, METHOD_LABELS } from "@/lib/money";
+import { formatCRC, formatMoney, METHOD_LABELS } from "@/lib/money";
 import { addDays, formatDayLong, formatTimeCR, isYmd, todayCR } from "@/lib/periods";
 import { categorize, closeDay, deleteTransaction, reopenDay } from "./actions";
 
@@ -106,7 +106,7 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
                 <input type="hidden" name="id" value={t.id} />
                 {categories.map((c) => (
                   <button key={c.id} name="categoryId" value={c.id} className="chip shrink-0">
-                    {c.emoji} {c.name}
+                    {c.name}
                   </button>
                 ))}
               </form>
@@ -119,7 +119,7 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
         <section key={g.method} className="card">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold">
-              {METHOD_EMOJI[g.method]} {METHOD_LABELS[g.method]}
+              {METHOD_LABELS[g.method]}
             </h2>
             <p className="font-semibold">{formatCRC(g.total)}</p>
           </div>
@@ -133,7 +133,7 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
                   <li key={t.id} className="flex items-center justify-between gap-2 py-2">
                     <div className="min-w-0">
                       <p className="truncate text-sm">
-                        {cat ? `${cat.emoji} ${cat.name}` : "⏳ Pendiente"}
+                        {cat ? cat.name : "Pendiente"}
                         {t.merchant ? ` · ${t.merchant}` : ""}
                       </p>
                       {t.note && <p className="truncate text-xs text-muted">{t.note}</p>}

@@ -15,7 +15,7 @@ export default async function NuevoGastoPage({
     <div className="space-y-4">
       <h1 className="text-xl font-bold">Registrá un gasto</h1>
       <ExpenseForm
-        categories={categories.map((c) => ({ id: c.id, name: c.name, emoji: c.emoji }))}
+        categories={categories.map((c) => ({ id: c.id, name: c.name }))}
         defaultRate={rate}
         date={d && isYmd(d) ? d : undefined}
         defaultMethod={m === "sinpe" ? "sinpe" : "efectivo"}

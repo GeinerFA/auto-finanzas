@@ -30,7 +30,6 @@ export const frequencyEnum = pgEnum("plan_frequency", ["mensual", "quincenal", "
 export const categories = pgTable("categories", {
   id: serial("id").primaryKey(),
   name: text("name").notNull().unique(),
-  emoji: text("emoji").notNull().default("•"),
   sort: integer("sort").notNull().default(0),
   active: boolean("active").notNull().default(true),
 });

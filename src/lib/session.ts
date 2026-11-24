@@ -3,6 +3,7 @@ import { jwtVerify, SignJWT } from "jose";
 
 export const SESSION_COOKIE = "session";
 export const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 días
+export const OAUTH_COOKIE = "oauth";
 
 function secret(): Uint8Array {
   const s = process.env.SESSION_SECRET;
@@ -10,9 +11,10 @@ function secret(): Uint8Array {
   return new TextEncoder().encode(s);
 }
 
-export async function signSession(): Promise<string> {
-  return new SignJWT({ sub: "owner" })
+export async function signSession(email: string): Promise<string> {
+  return new SignJWT({ email })
     .setProtectedHeader({ alg: "HS256" })
+    .setSubject("owner")
     .setIssuedAt()
     .setExpirationTime(`${SESSION_MAX_AGE}s`)
     .sign(secret());
@@ -25,6 +27,29 @@ export async function verifySession(token: string | undefined): Promise<boolean>
     return payload.sub === "owner";
   } catch {
     return false;
+  }
+}
+
+export type OAuthState = { state: string; nonce: string; verifier: string; next: string };
+
+/** Estado temporal del login con Google (state, nonce, PKCE), firmado y con 10 min de vida. */
+export async function signOAuthState(s: OAuthState): Promise<string> {
+  return new SignJWT(s)
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject("oauth")
+    .setExpirationTime("10m")
+    .sign(secret());
+}
+
+export async function verifyOAuthState(token: string | undefined): Promise<OAuthState | null> {
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, secret(), { algorithms: ["HS256"], subject: "oauth" });
+    const { state, nonce, verifier, next } = payload as Partial<OAuthState>;
+    if (!state || !nonce || !verifier || !next) return null;
+    return { state, nonce, verifier, next };
+  } catch {
+    return null;
   }
 }
 

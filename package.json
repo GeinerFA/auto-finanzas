@@ -12,12 +12,10 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx --env-file-if-exists=.env.local src/db/seed.ts",
-    "vapid": "node scripts/vapid.mjs",
-    "hash": "node scripts/hash.mjs"
+    "vapid": "node scripts/vapid.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.1",
-    "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
     "jose": "^6.2.18",
     "next": "^15.5.29",

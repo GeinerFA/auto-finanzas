@@ -2,10 +2,10 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import type { PaymentMethod } from "@/db/schema";
-import { METHOD_EMOJI, METHOD_LABELS } from "@/lib/money";
+import { METHOD_LABELS } from "@/lib/money";
 import { createExpense, type ExpenseState } from "../actions";
 
-type Cat = { id: number; name: string; emoji: string };
+type Cat = { id: number; name: string };
 
 const METHODS: PaymentMethod[] = ["efectivo", "sinpe", "tarjeta", "transferencia", "apple_pay"];
 
@@ -90,7 +90,7 @@ export function ExpenseForm({
                 className="peer sr-only"
               />
               <span className="chip">
-                {METHOD_EMOJI[m]} {METHOD_LABELS[m]}
+                {METHOD_LABELS[m]}
               </span>
             </label>
           ))}
@@ -107,7 +107,7 @@ export function ExpenseForm({
               <label key={c.id}>
                 <input type="radio" name="categoryId" value={c.id} required className="peer sr-only" />
                 <span className="chip">
-                  {c.emoji} {c.name}
+                  {c.name}
                 </span>
               </label>
             ))}

@@ -26,7 +26,7 @@ export function IncomeForm({ month, current }: { month: string; current: string 
 
 const FREQS: Frequency[] = ["mensual", "quincenal", "semanal", "diario"];
 
-export function PlannedForm({ categories }: { categories: { id: number; name: string; emoji: string }[] }) {
+export function PlannedForm({ categories }: { categories: { id: number; name: string }[] }) {
   const [state, action, pending] = useActionState<FormState, FormData>(addPlanned, {});
   const [freq, setFreq] = useState<Frequency>("mensual");
   const ref = useRef<HTMLFormElement>(null);
@@ -48,7 +48,7 @@ export function PlannedForm({ categories }: { categories: { id: number; name: st
           </option>
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.emoji} {c.name}
+              {c.name}
             </option>
           ))}
         </select>

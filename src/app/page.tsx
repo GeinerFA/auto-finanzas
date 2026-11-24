@@ -88,7 +88,7 @@ export default async function Dashboard() {
           <div key={r.id}>
             <div className="mb-1 flex justify-between text-sm">
               <span>
-                {r.emoji} {r.name}
+                {r.name}
               </span>
               <span className="text-muted">
                 {formatCRC(r.spent)}
@@ -99,7 +99,7 @@ export default async function Dashboard() {
           </div>
         ))}
         {uncategorized > 0 && (
-          <p className="text-sm text-muted">⏳ Sin categoría: {formatCRC(uncategorized)}</p>
+          <p className="text-sm text-muted">Sin categoría: {formatCRC(uncategorized)}</p>
         )}
       </section>
 

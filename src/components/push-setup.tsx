@@ -88,7 +88,7 @@ export function PushSetup({ vapidPublicKey }: { vapidPublicKey: string }) {
 
   return (
     <section className="card space-y-2 text-sm">
-      <h2 className="font-semibold">🔔 Recordatorio de las 8:00 p.m.</h2>
+      <h2 className="font-semibold">Recordatorio de las 8:00 p.m.</h2>
       {status === "on" && (
         <div className="flex items-center justify-between">
           <p className="text-good">Activado en este dispositivo.</p>
