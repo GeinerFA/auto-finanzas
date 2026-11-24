@@ -1,0 +1,116 @@
+# CLAUDE.md — Auto Finanzas
+
+**Auto Finanzas** es una app web personal (un solo usuario) para crear un presupuesto **quincenal por categoría** y llevar el control diario de gastos, con un **cierre diario a las 8:00 p.m.** (hora de Costa Rica) que compara lo registrado por método de pago: **Apple Pay (Wallet)**, **efectivo** y **SINPE Móvil**.
+
+El dueño usa **Windows (PC), macOS (MacBook Air 2015, Monterey) e iOS (iPhone)**. Todo debe funcionar como PWA instalable en los tres.
+
+## Stack
+
+- **Next.js 15** (App Router, Server Components, Server Actions) + **TypeScript** estricto
+- **Tailwind CSS v4**
+- **Neon** (Postgres serverless) + **Drizzle ORM** (`@neondatabase/serverless`, driver HTTP)
+- **Zod** para validar toda entrada (forms, API, webhook de Apple Pay)
+- **web-push** (VAPID) para notificaciones push
+- **jose** para la cookie de sesión firmada (JWT)
+- Deploy en **Vercel**; recordatorio con **Vercel Cron**
+
+## Reglas de dominio
+
+### Usuario y auth
+- Un solo usuario. No hay registro. Login con contraseña contra `AUTH_PASSWORD_HASH` (bcrypt) → cookie `session` (JWT HS256, `httpOnly`, `secure`, `sameSite=lax`, 30 días).
+- `src/middleware.ts` protege todo excepto `/login`, `/manifest.webmanifest`, `/sw.js`, íconos y `/api/ingest/*` + `/api/cron/*` (estos usan su propio token).
+
+### Dinero
+- Montos se guardan como **enteros en la unidad mínima**: colones (CRC) sin decimales prácticos → se guarda en céntimos igual que USD (`amount_minor`, bigint). **Nunca usar floats.**
+- Cada transacción tiene `currency` (`CRC` | `USD`).
+- Totales y presupuestos se muestran en **CRC**. USD se convierte con el tipo de cambio guardado en la transacción (`fx_rate`, colones por dólar, al momento del registro). Si no hay tipo de cambio, usar el último de la tabla `fx_rates`.
+- Formato: `₡12 500` y `$25.00` (`Intl.NumberFormat('es-CR')`).
+
+### Quincenas
+- Q1 = día **1 al 15**; Q2 = día **16 al último día del mes**.
+- Toda la lógica de fechas usa la zona **America/Costa_Rica** (UTC−6, sin horario de verano). Ver `src/lib/periods.ts`. Nunca usar `new Date()` "a pelo" para decidir el día; usar los helpers.
+- El presupuesto se define por categoría y quincena (`budgets`). Se puede copiar el de la quincena anterior.
+
+### Plan mensual: ingreso + gastos planeados (`/plan`)
+- **Ingreso mensual total** por mes (`monthly_incomes`, clave `YYYY-MM`). Si un mes no tiene registro, se hereda el último anterior.
+- **Gastos planeados** (`planned_expenses`) con frecuencia `mensual` | `quincenal` | `semanal` | `diario`; el monto se ingresa en la unidad de su frecuencia (por mes, por quincena, por semana, por día).
+- Conversión a un rango de fechas en `src/lib/plan.ts` (`amountInRange`):
+  - mensual con `due_day` → cuenta completo en la quincena donde cae ese día; sin `due_day` → prorrateo por días.
+  - quincenal → un monto por quincena, prorrateado si el rango la corta.
+  - semanal → `monto / 7` por día del rango.
+  - diario → monto por día (`weekdays_only` = solo L–V).
+- El presupuesto de cada categoría en la quincena es el de `budgets` si existe (ajuste manual); si no, la suma de los gastos planeados de esa categoría en esa quincena.
+- En `/plan`: Ingreso − Planeado = **Libre** (o Faltante en rojo). Borrar un gasto planeado lo desactiva (`active=false`), no lo elimina.
+
+### Métodos de pago
+`apple_pay` | `efectivo` | `sinpe` | `tarjeta` (otra tarjeta sin Apple Pay) | `transferencia`.
+
+### Ingreso de gastos
+1. **Apple Pay → automático**: Atajo de iOS (automatización "Transacción" de Wallet) hace `POST /api/ingest/apple-pay` con `Authorization: Bearer ${INGEST_TOKEN}`. Se guarda con `source='shortcut'` y `status='pending'` (sin categoría) hasta revisarlo en el cierre. Ver `docs/atajo-apple-pay.md`.
+2. **Efectivo / SINPE → manual rápido**: formulario en `/gastos/nuevo` optimizado para iPhone: monto (teclado numérico) → método → categoría (chips) → guardar. Máximo 3 toques además del monto.
+
+### Cierre diario (8:00 p.m.)
+- Vercel Cron llama `GET /api/cron/daily-reminder` a las **02:00 UTC** (= 20:00 CR). Verifica `Authorization: Bearer ${CRON_SECRET}`.
+- Envía push a todas las suscripciones: "¿Cómo te fue hoy? Revisá tus gastos" con resumen (`₡X en N movimientos`), abre `/cierre`.
+- `/cierre` muestra el día agrupado por método de pago, permite categorizar pendientes de Apple Pay, agregar lo que falte (efectivo/SINPE) y marcar el día como cerrado (`daily_closes`). Opcional: ingresar el efectivo contado en billetera para ver diferencia.
+- Si el día ya está cerrado, el cron no notifica.
+
+### Push en cada plataforma
+- **iOS**: solo funciona si la PWA está **agregada a la pantalla de inicio** (iOS 16.4+) y el permiso se pide desde un toque del usuario. Mostrar instrucciones si `navigator.standalone` es falso.
+- **macOS / Windows**: Chrome, Edge o Safari 16+ (Safari en Monterey NO soporta web push; en la Mac usar Chrome/Edge).
+- Suscripciones en `push_subscriptions` (una por dispositivo). Si web-push responde 404/410, borrar la suscripción.
+
+## Estructura
+
+```
+src/
+  app/
+    page.tsx                 # Dashboard de la quincena actual
+    login/                   # Login de contraseña
+    gastos/nuevo/            # Registro rápido
+    cierre/                  # Cierre diario
+    plan/                    # Ingreso mensual + gastos planeados (mensual/quincenal/semanal/diario)
+    presupuesto/             # (pendiente) ajustes manuales por quincena
+    api/
+      cron/daily-reminder/   # Vercel Cron
+      ingest/apple-pay/      # Webhook del Atajo de iOS
+      push/subscribe/        # Guardar / borrar suscripción push
+    manifest.ts              # Manifest PWA
+  db/schema.ts, db/index.ts  # Drizzle + Neon
+  lib/                       # periods, money, auth, push, validation
+public/sw.js                 # Service worker (push + notificationclick)
+docs/atajo-apple-pay.md
+```
+
+## Comandos
+
+```bash
+npm install
+npm run dev            # http://localhost:3000
+npm run db:generate    # generar migración desde schema.ts
+npm run db:migrate     # aplicar migraciones en Neon
+npm run db:seed        # categorías por defecto
+npm run vapid          # generar llaves VAPID
+npm run hash -- "contraseña"   # generar AUTH_PASSWORD_HASH (sale en base64: .env expande los "$" del bcrypt)
+npm run lint && npm run typecheck
+```
+
+## Convenciones
+
+- Nombre de la app: **Auto Finanzas** (manifest `name`; `short_name`: "AutoFinanzas"). UI y textos en **español de Costa Rica** (voseo: "Registrá", "Revisá").
+- Mobile-first: diseñar primero para iPhone; respetar `env(safe-area-inset-*)`.
+- Mutaciones con **Server Actions** + `revalidatePath`. API routes solo para cron, webhook y push.
+- Validar con Zod en el borde; nunca confiar en el cliente.
+- No guardar números de tarjeta ni de cuenta. Del Atajo solo se guarda comercio, monto, moneda y nombre de la tarjeta.
+- Commits pequeños en español, estilo convencional (`feat:`, `fix:`).
+
+## Roadmap
+
+- [x] Base: schema, auth, PWA, push, cron, webhook Apple Pay, registro rápido, cierre diario
+- [x] Plan mensual: ingreso total + gastos planeados por frecuencia
+- [ ] Ajuste manual del presupuesto por quincena (sobrescribe el plan)
+- [ ] Dashboard con barras de avance por categoría y alertas al 80 % / 100 %
+- [ ] Editar un gasto planeado (hoy solo agregar/quitar)
+- [ ] Historial con filtros y exportar CSV
+- [ ] Tipo de cambio automático (BCCR) diario
+- [ ] Gastos recurrentes (suscripciones, servicios)

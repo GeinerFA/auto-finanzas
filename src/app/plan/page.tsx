@@ -1,0 +1,125 @@
+import Link from "next/link";
+import { getActivePlanned, getCategories, incomeForMonth } from "@/lib/data";
+import { formatCRC } from "@/lib/money";
+import { daysInMonth, formatMonth, makeQuincena, monthKey, todayCR, ymd } from "@/lib/periods";
+import { amountInRange, FREQUENCY_UNIT } from "@/lib/plan";
+import { deactivatePlanned } from "./actions";
+import { IncomeForm, PlannedForm } from "./forms";
+
+export const dynamic = "force-dynamic";
+
+function shiftMonth(month: string, n: number) {
+  const [y, m] = month.split("-").map(Number);
+  const t = new Date(Date.UTC(y!, m! - 1 + n, 1));
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+export default async function PlanPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
+  const { m } = await searchParams;
+  const month = m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : monthKey(todayCR());
+  const [y, mo] = month.split("-").map(Number) as [number, number];
+  const start = ymd(y, mo, 1);
+  const end = ymd(y, mo, daysInMonth(y, mo));
+  const q1 = makeQuincena(y, mo, 1);
+  const q2 = makeQuincena(y, mo, 2);
+
+  const [income, planned, categories] = await Promise.all([incomeForMonth(month), getActivePlanned(), getCategories()]);
+  const catById = new Map(categories.map((c) => [c.id, c]));
+
+  const rows = planned.map((p) => ({
+    ...p,
+    month: amountInRange(p, start, end),
+    q1: amountInRange(p, q1.start, q1.end),
+    q2: amountInRange(p, q2.start, q2.end),
+  }));
+  const totalPlanned = rows.reduce((s, r) => s + r.month, 0);
+  const totalQ1 = rows.reduce((s, r) => s + r.q1, 0);
+  const totalQ2 = rows.reduce((s, r) => s + r.q2, 0);
+  const incomeMinor = income?.amountMinor ?? 0;
+  const free = incomeMinor - totalPlanned;
+
+  const byCategory = new Map<number, typeof rows>();
+  for (const r of rows) byCategory.set(r.categoryId, [...(byCategory.get(r.categoryId) ?? []), r]);
+
+  return (
+    <div className="space-y-4">
+      <header className="flex items-center justify-between">
+        <Link href={`/plan?m=${shiftMonth(month, -1)}`} className="btn-ghost px-3" aria-label="Mes anterior">
+          ‹
+        </Link>
+        <h1 className="text-xl font-bold capitalize">Plan · {formatMonth(month)}</h1>
+        <Link href={`/plan?m=${shiftMonth(month, 1)}`} className="btn-ghost px-3" aria-label="Mes siguiente">
+          ›
+        </Link>
+      </header>
+
+      <section className="card space-y-3">
+        <IncomeForm key={month} month={month} current={income ? String(income.amountMinor / 100) : ""} />
+        {income && income.fromMonth !== month && (
+          <p className="text-xs text-muted">Heredado de {formatMonth(income.fromMonth)}. Guardalo para fijarlo en este mes.</p>
+        )}
+        <dl className="grid grid-cols-3 gap-2 border-t border-line pt-3 text-center">
+          <div>
+            <dt className="label">Ingreso</dt>
+            <dd className="font-semibold">{formatCRC(incomeMinor)}</dd>
+          </div>
+          <div>
+            <dt className="label">Planeado</dt>
+            <dd className="font-semibold">{formatCRC(totalPlanned)}</dd>
+          </div>
+          <div>
+            <dt className="label">{free >= 0 ? "Libre" : "Faltante"}</dt>
+            <dd className={`font-bold ${free >= 0 ? "text-good" : "text-bad"}`}>{formatCRC(Math.abs(free))}</dd>
+          </div>
+        </dl>
+        <p className="text-center text-xs text-muted">
+          Q1 ({q1.label}): {formatCRC(totalQ1)} · Q2 ({q2.label}): {formatCRC(totalQ2)}
+        </p>
+      </section>
+
+      <section className="card space-y-3">
+        <h2 className="font-semibold">Gastos planeados</h2>
+        {rows.length === 0 && <p className="text-sm text-muted">Todavía no hay gastos planeados. Agregá el primero abajo.</p>}
+        {[...byCategory.entries()].map(([catId, items]) => {
+          const cat = catById.get(catId);
+          return (
+            <div key={catId}>
+              <p className="mb-1 text-sm font-medium">
+                {cat?.emoji} {cat?.name ?? "Sin categoría"}
+                <span className="ml-1 text-muted">· {formatCRC(items.reduce((s, r) => s + r.month, 0))}/mes</span>
+              </p>
+              <ul className="divide-y divide-line rounded-xl border border-line">
+                {items.map((r) => (
+                  <li key={r.id} className="flex items-center justify-between gap-2 px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm">{r.name}</p>
+                      <p className="text-xs text-muted">
+                        {formatCRC(r.amountMinor)} {FREQUENCY_UNIT[r.frequency]}
+                        {r.dueDay ? ` · día ${r.dueDay}` : ""}
+                        {r.weekdaysOnly ? " · L–V" : ""}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <span className="text-sm font-medium whitespace-nowrap">{formatCRC(r.month)}</span>
+                      <form action={deactivatePlanned}>
+                        <input type="hidden" name="id" value={r.id} />
+                        <button className="px-2 text-muted" aria-label={`Quitar ${r.name}`}>
+                          ✕
+                        </button>
+                      </form>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </section>
+
+      <section className="card">
+        <h2 className="mb-3 font-semibold">Agregar gasto planeado</h2>
+        <PlannedForm categories={categories.map((c) => ({ id: c.id, name: c.name, emoji: c.emoji }))} />
+      </section>
+    </div>
+  );
+}
