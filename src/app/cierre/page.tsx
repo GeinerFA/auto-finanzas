@@ -8,7 +8,8 @@ import { dailyCloses, transactions, type PaymentMethod } from "@/db/schema";
 import { getCategories, getDailyClose, getTransactionsInRange, latestFxRate, txCRC } from "@/lib/data";
 import { formatCRC, formatMoney, METHOD_LABELS } from "@/lib/money";
 import { addDays, formatDayLong, formatTimeCR, isYmd, todayCR } from "@/lib/periods";
-import { categorize, closeDay, deleteTransaction, reopenDay } from "./actions";
+import { categorize, closeDay, reopenDay } from "./actions";
+import { TransactionRow } from "./transaction-row";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,7 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
     latestFxRate(),
   ]);
   const expected = await expectedCash(day, rate);
-  const catById = new Map(categories.map((c) => [c.id, c]));
+  const categoryOptions = categories.map((c) => ({ id: c.id, name: c.name }));
 
   const pending = txs.filter((t) => t.status === "pending");
   const total = txs.reduce((s, t) => s + txCRC(t, rate), 0);
@@ -134,37 +135,22 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
             <p className="mt-2 text-sm text-muted">Nada registrado.</p>
           ) : (
             <ul className="mt-2 divide-y divide-line">
-              {g.items.map((t) => {
-                const cat = t.categoryId ? catById.get(t.categoryId) : undefined;
-                return (
-                  <li key={t.id} className="flex animate-fade-up items-center justify-between gap-2 py-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm">
-                        {cat ? cat.name : "Pendiente"}
-                        {t.merchant ? ` · ${t.merchant}` : ""}
-                      </p>
-                      {t.note && <p className="truncate text-xs text-muted">{t.note}</p>}
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <span className="text-sm font-medium whitespace-nowrap">
-                        {formatMoney(t.amountMinor, t.currency)}
-                      </span>
-                      {!close && (
-                        <form action={deleteTransaction}>
-                          <input type="hidden" name="id" value={t.id} />
-                          <SubmitButton
-                            className="btn size-8 min-h-0 px-0 text-muted hover:bg-bad/10 hover:text-bad"
-                            ariaLabel="Borrar movimiento"
-                            pendingText=""
-                          >
-                            <Icon name="x" className="size-4" />
-                          </SubmitButton>
-                        </form>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
+              {g.items.map((t) => (
+                <TransactionRow
+                  key={t.id}
+                  tx={{
+                    id: t.id,
+                    amountMinor: t.amountMinor,
+                    currency: t.currency,
+                    method: t.method,
+                    categoryId: t.categoryId,
+                    merchant: t.merchant,
+                    note: t.note,
+                  }}
+                  categories={categoryOptions}
+                  editable={!close}
+                />
+              ))}
             </ul>
           )}
           {!close && (g.method === "efectivo" || g.method === "sinpe") && (
@@ -211,6 +197,10 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
           {pending.length > 0 && (
             <p className="text-sm text-warn">Tenés {pending.length} movimiento(s) sin categoría.</p>
           )}
+          <p className="text-xs text-muted">
+            Antes de cerrar podés corregir montos o métodos con el lápiz de cada movimiento. Después de cerrar, reabrí el
+            día para editar.
+          </p>
           <SubmitButton pendingText="Cerrando…">Cerrar el día</SubmitButton>
         </form>
       )}

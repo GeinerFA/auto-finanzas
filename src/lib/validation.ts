@@ -66,6 +66,19 @@ export const newExpenseSchema = z.object({
   fxRate: rateField.optional(),
 });
 
+/** Edición de un movimiento desde el cierre. La moneda y el tipo de cambio se conservan. */
+export const updateTransactionSchema = z.object({
+  id: z.uuid(),
+  amount: amountField,
+  method: methodField,
+  categoryId: z
+    .string()
+    .optional()
+    .transform((s) => (s ? Number(s) : null))
+    .pipe(z.number().int().positive().nullable()),
+  note: optionalText(200),
+});
+
 export const categorizeSchema = z.object({
   id: z.uuid(),
   categoryId: categoryIdField,
