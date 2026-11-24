@@ -100,11 +100,7 @@ export const plannedExpenseSchema = z
     categoryId: categoryIdField,
     amount: amountField,
     frequency: z.enum(frequencyEnum.enumValues),
-    dueDay: z
-      .string()
-      .optional()
-      .transform((s) => (s ? Number(s) : null))
-      .pipe(z.number().int().min(1).max(31).nullable()),
+    startDate: z.string({ error: "Elegí la fecha en el calendario" }).refine(isYmd, "Elegí la fecha en el calendario"),
     weekdaysOnly: z
       .string()
       .optional()
@@ -112,7 +108,8 @@ export const plannedExpenseSchema = z
   })
   .transform((v) => ({
     ...v,
-    dueDay: v.frequency === "mensual" ? v.dueDay : null,
+    // Se guarda también el día del mes para mostrarlo y por compatibilidad con registros viejos.
+    dueDay: v.frequency === "mensual" ? Number(v.startDate.slice(8, 10)) : null,
     weekdaysOnly: v.frequency === "diario" ? v.weekdaysOnly : false,
   }));
 

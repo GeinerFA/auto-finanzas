@@ -6,7 +6,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { getActivePlanned, getCategories, incomeForMonth } from "@/lib/data";
 import { formatCRC } from "@/lib/money";
 import { daysInMonth, formatMonth, makeQuincena, monthKey, todayCR, ymd } from "@/lib/periods";
-import { amountInRange, FREQUENCY_UNIT } from "@/lib/plan";
+import { amountInRange, describeSchedule, FREQUENCY_UNIT } from "@/lib/plan";
 import { deactivatePlanned } from "./actions";
 import { IncomeForm, PlannedForm } from "./forms";
 
@@ -106,8 +106,9 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                       <p className="truncate text-sm">{r.name}</p>
                       <p className="text-xs text-muted">
                         {formatCRC(r.amountMinor)} {FREQUENCY_UNIT[r.frequency]}
-                        {r.dueDay ? ` · día ${r.dueDay}` : ""}
-                        {r.weekdaysOnly ? " · L–V" : ""}
+                        {r.startDate
+                          ? ` · ${describeSchedule({ ...r, startDate: r.startDate })}`
+                          : `${r.dueDay ? ` · día ${r.dueDay}` : ""}${r.weekdaysOnly ? " · L–V" : ""}`}
                       </p>
                     </div>
                     <div className="flex items-center gap-1">
@@ -133,7 +134,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
 
       <section className="card">
         <h2 className="mb-3 font-semibold">Agregar gasto planeado</h2>
-        <PlannedForm categories={categories.map((c) => ({ id: c.id, name: c.name }))} />
+        <PlannedForm categories={categories.map((c) => ({ id: c.id, name: c.name }))} today={todayCR()} />
       </section>
     </div>
   );

@@ -16,7 +16,11 @@ export type PlannedLike = {
   frequency: Frequency;
   dueDay: number | null;
   weekdaysOnly: boolean;
+  /** Primera fecha; si existe, el monto se cuenta completo en cada repetición (ver `occurrencesInRange`). */
+  startDate: string | null;
 };
+
+export type Schedule = Pick<PlannedLike, "frequency" | "weekdaysOnly"> & { startDate: string };
 
 export const FREQUENCY_LABELS: Record<Frequency, string> = {
   mensual: "Mensual",
@@ -52,10 +56,80 @@ function overlapDays(aStart: string, aEnd: string, bStart: string, bEnd: string)
   return daysBetweenInclusive(maxDay(aStart, bStart), minDay(aEnd, bEnd));
 }
 
+/**
+ * Días de una quincena en que cae un gasto quincenal anclado al día `anchor`:
+ * uno en Q1 y otro 15 días después en Q2 (ajustado al último día del mes).
+ */
+function quincenalDays(anchor: number, dim: number): [number, number] {
+  if (anchor <= 15) return [anchor, Math.min(anchor + 15, dim)];
+  return [Math.min(anchor - 15, 15), Math.min(anchor, dim)];
+}
+
+/**
+ * Fechas en que se repite un gasto planeado dentro de [start, end], nunca antes de su primera fecha.
+ * - mensual: el mismo día cada mes (o el último día si el mes es más corto).
+ * - quincenal: el mismo día en cada quincena (ej. 5 y 20).
+ * - semanal: cada 7 días.
+ * - diario: todos los días (o solo L–V).
+ */
+export function occurrencesInRange(s: Schedule, start: string, end: string): string[] {
+  const from = maxDay(start, s.startDate);
+  if (end < from) return [];
+  const anchor = parseYmd(s.startDate).day;
+  const out: string[] = [];
+
+  switch (s.frequency) {
+    case "mensual":
+    case "quincenal":
+      for (const { year, month } of monthsInRange(from, end)) {
+        const dim = daysInMonth(year, month);
+        const days = s.frequency === "mensual" ? [Math.min(anchor, dim)] : quincenalDays(anchor, dim);
+        for (const d of days) {
+          const day = ymd(year, month, d);
+          if (day >= from && day <= end) out.push(day);
+        }
+      }
+      return out;
+    case "semanal": {
+      const offset = (7 - ((daysBetweenInclusive(s.startDate, from) - 1) % 7)) % 7;
+      for (let d = addDays(from, offset); d <= end; d = addDays(d, 7)) out.push(d);
+      return out;
+    }
+    case "diario":
+      for (let d = from; d <= end; d = addDays(d, 1)) {
+        const w = weekday(d);
+        if (!s.weekdaysOnly || (w !== 0 && w !== 6)) out.push(d);
+      }
+      return out;
+  }
+}
+
+const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+
+/** "cada lunes", "días 5 y 20", "día 15 de cada mes", "todos los días". */
+export function describeSchedule(s: Schedule): string {
+  const anchor = parseYmd(s.startDate).day;
+  switch (s.frequency) {
+    case "mensual":
+      return `día ${anchor} de cada mes`;
+    case "quincenal": {
+      const [a, b] = quincenalDays(anchor, 31);
+      return `días ${a} y ${b === 31 ? "último" : b}`;
+    }
+    case "semanal":
+      return `cada ${WEEKDAYS[weekday(s.startDate)]}`;
+    case "diario":
+      return s.weekdaysOnly ? "de lunes a viernes" : "todos los días";
+  }
+}
+
 /** Monto (céntimos CRC) que corresponde a un gasto planeado en el rango [start, end], ambos inclusive. */
 export function amountInRange(p: PlannedLike, start: string, end: string): number {
   if (end < start) return 0;
   const amount = p.amountMinor;
+  if (p.startDate) {
+    return amount * occurrencesInRange({ ...p, startDate: p.startDate }, start, end).length;
+  }
 
   switch (p.frequency) {
     case "mensual": {

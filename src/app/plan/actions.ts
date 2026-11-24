@@ -35,7 +35,7 @@ export async function addPlanned(_prev: FormState, formData: FormData): Promise<
     categoryId: formData.get("categoryId"),
     amount: formData.get("amount"),
     frequency: formData.get("frequency"),
-    dueDay: formData.get("dueDay") || undefined,
+    startDate: formData.get("startDate") || undefined,
     weekdaysOnly: formData.get("weekdaysOnly") || undefined,
   });
   if (!parsed.success) return { error: firstError(parsed.error) };
@@ -46,6 +46,7 @@ export async function addPlanned(_prev: FormState, formData: FormData): Promise<
     amountMinor: v.amount,
     frequency: v.frequency,
     dueDay: v.dueDay,
+    startDate: v.startDate,
     weekdaysOnly: v.weekdaysOnly,
   });
   refresh();

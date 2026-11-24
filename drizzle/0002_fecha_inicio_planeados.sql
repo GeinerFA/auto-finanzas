@@ -1,0 +1,1 @@
+ALTER TABLE "planned_expenses" ADD COLUMN "start_date" date;

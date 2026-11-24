@@ -34,7 +34,12 @@ El dueño usa **Windows (PC), macOS (MacBook Air 2015, Monterey) e iOS (iPhone)*
 ### Plan mensual: ingreso + gastos planeados (`/plan`)
 - **Ingreso mensual total** por mes (`monthly_incomes`, clave `YYYY-MM`). Si un mes no tiene registro, se hereda el último anterior.
 - **Gastos planeados** (`planned_expenses`) con frecuencia `mensual` | `quincenal` | `semanal` | `diario`; el monto se ingresa en la unidad de su frecuencia (por mes, por quincena, por semana, por día).
-- Conversión a un rango de fechas en `src/lib/plan.ts` (`amountInRange`):
+- Cada gasto planeado tiene una **primera fecha** (`start_date`) que se elige en un calendario (`src/components/date-picker.tsx`), el cual marca también las repeticiones. Con `start_date`, el monto completo se cuenta en cada repetición (`occurrencesInRange`), nunca antes de esa fecha:
+  - mensual → el mismo día cada mes (último día si el mes es más corto).
+  - quincenal → el mismo día en cada quincena (ej. 5 y 20; 15 y último).
+  - semanal → cada 7 días.
+  - diario → cada día (`weekdays_only` = solo L–V).
+- Registros viejos sin `start_date` usan la conversión anterior en `amountInRange`:
   - mensual con `due_day` → cuenta completo en la quincena donde cae ese día; sin `due_day` → prorrateo por días.
   - quincenal → un monto por quincena, prorrateado si el rango la corta.
   - semanal → `monto / 7` por día del rango.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
+import { DatePicker } from "@/components/date-picker";
 import { Icon, Spinner } from "@/components/icons";
 import { SuccessToast } from "@/components/toast";
 import type { Frequency } from "@/db/schema";
@@ -36,15 +37,24 @@ export function IncomeForm({ month, current }: { month: string; current: string 
 
 const FREQS: Frequency[] = ["mensual", "quincenal", "semanal", "diario"];
 
-export function PlannedForm({ categories }: { categories: { id: number; name: string }[] }) {
+const DATE_LABEL: Record<Frequency, string> = {
+  mensual: "Día de pago",
+  quincenal: "Primer pago",
+  semanal: "Primera semana",
+  diario: "Desde",
+};
+
+export function PlannedForm({ categories, today }: { categories: { id: number; name: string }[]; today: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(addPlanned, {});
   const [freq, setFreq] = useState<Frequency>("mensual");
+  const [weekdaysOnly, setWeekdaysOnly] = useState(false);
   const ref = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     if (state.ok) {
       ref.current?.reset();
       setFreq("mensual");
+      setWeekdaysOnly(false);
     }
   }, [state.savedAt, state.ok]);
 
@@ -83,24 +93,26 @@ export function PlannedForm({ categories }: { categories: { id: number; name: st
           required
           className="field"
         />
-        {freq === "mensual" && (
-          <input
-            name="dueDay"
-            type="number"
-            min={1}
-            max={31}
-            inputMode="numeric"
-            placeholder="Día de pago (opc.)"
-            className="field animate-fade-up"
-          />
-        )}
         {freq === "diario" && (
           <label className="flex animate-fade-up cursor-pointer items-center gap-2 text-sm">
-            <input type="checkbox" name="weekdaysOnly" className="size-5 accent-[var(--color-brand)]" />
+            <input
+              type="checkbox"
+              name="weekdaysOnly"
+              checked={weekdaysOnly}
+              onChange={(e) => setWeekdaysOnly(e.target.checked)}
+              className="size-5 accent-[var(--color-brand)]"
+            />
             Solo L–V
           </label>
         )}
       </div>
+      <DatePicker
+        key={state.savedAt ?? 0}
+        name="startDate"
+        today={today}
+        label={DATE_LABEL[freq]}
+        repeat={{ frequency: freq, weekdaysOnly: freq === "diario" && weekdaysOnly }}
+      />
       {state.error && <p className="animate-fade-up text-sm text-bad">{state.error}</p>}
       <button className="btn-primary w-full" disabled={pending}>
         {pending ? (

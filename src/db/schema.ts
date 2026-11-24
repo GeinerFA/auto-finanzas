@@ -95,6 +95,8 @@ export const plannedExpenses = pgTable("planned_expenses", {
   amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
   frequency: frequencyEnum("frequency").notNull(),
   dueDay: smallint("due_day"),
+  /** Primera fecha (YYYY-MM-DD); de ahí salen las repeticiones según la frecuencia. Null en registros viejos. */
+  startDate: date("start_date", { mode: "string" }),
   weekdaysOnly: boolean("weekdays_only").notNull().default(false),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
