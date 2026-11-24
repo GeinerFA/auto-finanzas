@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Icon, Spinner } from "./icons";
 
 type Status = "loading" | "unsupported" | "ios-install" | "denied" | "off" | "on";
 
@@ -88,9 +89,12 @@ export function PushSetup({ vapidPublicKey }: { vapidPublicKey: string }) {
 
   return (
     <section className="card space-y-2 text-sm">
-      <h2 className="font-semibold">Recordatorio de las 8:00 p.m.</h2>
+      <h2 className="flex items-center gap-2 font-semibold">
+        <Icon name="bell" className={`size-4 ${status === "on" ? "text-good" : "text-brand"}`} />
+        Recordatorio de las 8:00 p.m.
+      </h2>
       {status === "on" && (
-        <div className="flex items-center justify-between">
+        <div className="flex animate-fade-up items-center justify-between">
           <p className="text-good">Activado en este dispositivo.</p>
           <button onClick={disable} disabled={busy} className="text-muted underline">
             Desactivar
@@ -99,7 +103,13 @@ export function PushSetup({ vapidPublicKey }: { vapidPublicKey: string }) {
       )}
       {status === "off" && (
         <button onClick={enable} disabled={busy || !vapidPublicKey} className="btn-primary w-full">
-          {busy ? "Activando…" : "Activar notificaciones"}
+          {busy ? (
+            <>
+              <Spinner /> Activando…
+            </>
+          ) : (
+            "Activar notificaciones"
+          )}
         </button>
       )}
       {status === "ios-install" && (

@@ -2,48 +2,48 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Icon, type IconName } from "./icons";
 
-/** Íconos de trazo (24×24), heredan el color del texto. */
-const ICONS = {
-  home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
-  plus: "M12 5v14M5 12h14",
-  moon: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
-  calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
-} as const;
-
-const items = [
-  { href: "/", label: "Inicio", icon: ICONS.home },
-  { href: "/gastos/nuevo", label: "Registrar", icon: ICONS.plus },
-  { href: "/cierre", label: "Cierre", icon: ICONS.moon },
-  { href: "/plan", label: "Plan", icon: ICONS.calendar },
+const items: { href: string; label: string; icon: IconName }[] = [
+  { href: "/", label: "Inicio", icon: "home" },
+  { href: "/gastos/nuevo", label: "Registrar", icon: "plus" },
+  { href: "/cierre", label: "Cierre", icon: "moon" },
+  { href: "/plan", label: "Plan", icon: "calendar" },
 ];
 
 export function BottomNav() {
   const path = usePathname();
   if (path === "/login") return null;
+  const active = items.findIndex((it) => (it.href === "/" ? path === "/" : path.startsWith(it.href)));
+
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-      <ul className="mx-auto grid max-w-xl grid-cols-4">
-        {items.map((it) => {
-          const on = it.href === "/" ? path === "/" : path.startsWith(it.href);
+    <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-card/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl transition-colors duration-300">
+      <ul className="relative mx-auto grid max-w-xl grid-cols-4 px-2 pt-1.5">
+        {/* Indicador que se desliza al ítem activo */}
+        <span
+          aria-hidden
+          className="absolute top-1.5 h-12 rounded-2xl bg-brand/12 transition-[transform,opacity] duration-500 ease-(--ease-spring)"
+          style={{
+            left: "0.5rem",
+            width: "calc((100% - 1rem) / 4)",
+            transform: `translateX(${Math.max(active, 0) * 100}%)`,
+            opacity: active < 0 ? 0 : 1,
+          }}
+        />
+        {items.map((it, i) => {
+          const on = i === active;
           return (
-            <li key={it.href}>
+            <li key={it.href} className="relative">
               <Link
                 href={it.href}
-                className={`flex flex-col items-center gap-1 py-2.5 text-xs ${on ? "font-semibold text-brand" : "text-muted"}`}
+                aria-current={on ? "page" : undefined}
+                className={`flex h-12 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors duration-300 active:scale-95 ${
+                  on ? "font-semibold text-brand" : "text-muted hover:text-ink"
+                }`}
               >
-                <svg
-                  viewBox="0 0 24 24"
-                  className="size-6"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={on ? 2.2 : 1.8}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden
-                >
-                  <path d={it.icon} />
-                </svg>
+                <span className={`transition-transform duration-300 ease-(--ease-spring) ${on ? "-translate-y-0.5 scale-110" : ""}`}>
+                  <Icon name={it.icon} className="size-6" strokeWidth={on ? 2.2 : 1.8} />
+                </span>
                 {it.label}
               </Link>
             </li>

@@ -1,5 +1,8 @@
 import { and, desc, eq, gt, isNotNull, lt, lte } from "drizzle-orm";
 import Link from "next/link";
+import { AnimatedCRC } from "@/components/animated-number";
+import { Icon } from "@/components/icons";
+import { SubmitButton } from "@/components/submit-button";
 import { db } from "@/db";
 import { dailyCloses, transactions, type PaymentMethod } from "@/db/schema";
 import { getCategories, getDailyClose, getTransactionsInRange, latestFxRate, txCRC } from "@/lib/data";
@@ -54,10 +57,10 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
   const cashCounted = close?.cashCountedMinor ?? null;
 
   return (
-    <div className="space-y-4">
+    <div className="stagger space-y-4">
       <header className="flex items-center justify-between">
         <Link href={`/cierre?d=${addDays(day, -1)}`} className="btn-ghost px-3" aria-label="Día anterior">
-          ‹
+          <Icon name="chevronLeft" />
         </Link>
         <div className="text-center">
           <h1 className="text-xl font-bold">Cierre del día</h1>
@@ -65,7 +68,7 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
         </div>
         {day < today ? (
           <Link href={`/cierre?d=${addDays(day, 1)}`} className="btn-ghost px-3" aria-label="Día siguiente">
-            ›
+            <Icon name="chevronRight" />
           </Link>
         ) : (
           <span className="w-11" />
@@ -75,15 +78,19 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
       <section className="card flex items-end justify-between">
         <div>
           <p className="label">Total del día</p>
-          <p className="text-3xl font-bold">{formatCRC(total)}</p>
+          <AnimatedCRC value={total} className="block text-3xl font-bold" />
           <p className="text-sm text-muted">
             {txs.length} {txs.length === 1 ? "movimiento" : "movimientos"}
           </p>
         </div>
         {close ? (
-          <span className="rounded-full bg-good/15 px-3 py-1 text-sm font-medium text-good">✓ Cerrado</span>
+          <span key="closed" className="flex animate-pop items-center gap-1 rounded-full bg-good/15 px-3 py-1 text-sm font-medium text-good">
+            <Icon name="check" className="size-4" strokeWidth={2.6} /> Cerrado
+          </span>
         ) : (
-          <span className="rounded-full bg-warn/15 px-3 py-1 text-sm font-medium text-warn">Abierto</span>
+          <span key="open" className="flex animate-pop items-center gap-1.5 rounded-full bg-warn/15 px-3 py-1 text-sm font-medium text-warn">
+            <span className="size-2 animate-pulse rounded-full bg-warn" /> Abierto
+          </span>
         )}
       </section>
 
@@ -91,7 +98,7 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
         <section className="card space-y-3 border-warn/50">
           <h2 className="font-semibold">Por categorizar ({pending.length})</h2>
           {pending.map((t) => (
-            <div key={t.id} className="space-y-2 border-t border-line pt-3 first-of-type:border-0 first-of-type:pt-0">
+            <div key={t.id} className="animate-fade-up space-y-2 border-t border-line pt-3 first-of-type:border-0 first-of-type:pt-0">
               <div className="flex justify-between gap-2">
                 <div className="min-w-0">
                   <p className="truncate font-medium">{t.merchant ?? "Sin comercio"}</p>
@@ -105,9 +112,9 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
               <form action={categorize} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
                 <input type="hidden" name="id" value={t.id} />
                 {categories.map((c) => (
-                  <button key={c.id} name="categoryId" value={c.id} className="chip shrink-0">
+                  <SubmitButton key={c.id} name="categoryId" value={c.id} className="chip shrink-0">
                     {c.name}
-                  </button>
+                  </SubmitButton>
                 ))}
               </form>
             </div>
@@ -130,7 +137,7 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
               {g.items.map((t) => {
                 const cat = t.categoryId ? catById.get(t.categoryId) : undefined;
                 return (
-                  <li key={t.id} className="flex items-center justify-between gap-2 py-2">
+                  <li key={t.id} className="flex animate-fade-up items-center justify-between gap-2 py-2">
                     <div className="min-w-0">
                       <p className="truncate text-sm">
                         {cat ? cat.name : "Pendiente"}
@@ -145,9 +152,13 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
                       {!close && (
                         <form action={deleteTransaction}>
                           <input type="hidden" name="id" value={t.id} />
-                          <button className="px-2 text-muted" aria-label="Borrar movimiento">
-                            ✕
-                          </button>
+                          <SubmitButton
+                            className="btn size-8 min-h-0 px-0 text-muted hover:bg-bad/10 hover:text-bad"
+                            ariaLabel="Borrar movimiento"
+                            pendingText=""
+                          >
+                            <Icon name="x" className="size-4" />
+                          </SubmitButton>
                         </form>
                       )}
                     </div>
@@ -159,9 +170,10 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
           {!close && (g.method === "efectivo" || g.method === "sinpe") && (
             <Link
               href={`/gastos/nuevo?m=${g.method}${day !== today ? `&d=${day}` : ""}`}
-              className="mt-2 inline-block text-sm font-medium text-brand"
+              className="mt-2 inline-flex items-center gap-1 rounded-lg text-sm font-medium text-brand transition hover:gap-1.5"
             >
-              + Agregar {METHOD_LABELS[g.method].toLowerCase()}
+              <Icon name="plus" className="size-4" strokeWidth={2.4} />
+              Agregar {METHOD_LABELS[g.method].toLowerCase()}
             </Link>
           )}
         </section>
@@ -178,7 +190,9 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
           {close.note && <p className="text-sm text-muted">{close.note}</p>}
           <form action={reopenDay}>
             <input type="hidden" name="date" value={day} />
-            <button className="btn-ghost w-full">Reabrir día</button>
+            <SubmitButton className="btn-ghost w-full" pendingText="Reabriendo…">
+              Reabrir día
+            </SubmitButton>
           </form>
         </section>
       ) : (
@@ -197,7 +211,7 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
           {pending.length > 0 && (
             <p className="text-sm text-warn">Tenés {pending.length} movimiento(s) sin categoría.</p>
           )}
-          <button className="btn-primary w-full">Cerrar el día</button>
+          <SubmitButton pendingText="Cerrando…">Cerrar el día</SubmitButton>
         </form>
       )}
     </div>
@@ -206,7 +220,7 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
 
 function CashDiff({ counted, expected }: { counted: number; expected: number }) {
   const diff = counted - expected;
-  if (diff === 0) return <span className="ml-1 text-good">· cuadra ✓</span>;
+  if (diff === 0) return <span className="ml-1 text-good">· cuadra</span>;
   return (
     <span className={`ml-1 ${diff < 0 ? "text-bad" : "text-warn"}`}>
       · {diff < 0 ? "faltan" : "sobran"} {formatCRC(Math.abs(diff))}

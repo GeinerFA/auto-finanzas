@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
+import { Icon, Spinner } from "@/components/icons";
+import { SuccessToast } from "@/components/toast";
 import type { Frequency } from "@/db/schema";
 import { FREQUENCY_LABELS, FREQUENCY_UNIT } from "@/lib/plan";
 import { addPlanned, saveIncome, type FormState } from "./actions";
@@ -16,10 +18,18 @@ export function IncomeForm({ month, current }: { month: string; current: string 
         </label>
         <input id="income" name="amount" inputMode="decimal" defaultValue={current} required className="field" />
       </div>
-      <button className="btn-primary" disabled={pending}>
-        {pending ? "…" : state.ok ? "✓" : "Guardar"}
+      <button className="btn-primary min-w-24" disabled={pending}>
+        {pending ? (
+          <Spinner />
+        ) : state.ok ? (
+          <span key={state.savedAt} className="flex animate-pop items-center gap-1">
+            <Icon name="check" className="size-4" strokeWidth={2.6} /> Listo
+          </span>
+        ) : (
+          "Guardar"
+        )}
       </button>
-      {state.error && <p className="text-sm text-bad">{state.error}</p>}
+      {state.error && <p className="animate-fade-up text-sm text-bad">{state.error}</p>}
     </form>
   );
 }
@@ -81,20 +91,27 @@ export function PlannedForm({ categories }: { categories: { id: number; name: st
             max={31}
             inputMode="numeric"
             placeholder="Día de pago (opc.)"
-            className="field"
+            className="field animate-fade-up"
           />
         )}
         {freq === "diario" && (
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex animate-fade-up cursor-pointer items-center gap-2 text-sm">
             <input type="checkbox" name="weekdaysOnly" className="size-5 accent-[var(--color-brand)]" />
             Solo L–V
           </label>
         )}
       </div>
-      {state.error && <p className="text-sm text-bad">{state.error}</p>}
+      {state.error && <p className="animate-fade-up text-sm text-bad">{state.error}</p>}
       <button className="btn-primary w-full" disabled={pending}>
-        {pending ? "Agregando…" : "Agregar gasto planeado"}
+        {pending ? (
+          <>
+            <Spinner /> Agregando…
+          </>
+        ) : (
+          "Agregar gasto planeado"
+        )}
       </button>
+      {state.ok && state.savedAt && <SuccessToast key={state.savedAt} message="Gasto planeado agregado" />}
     </form>
   );
 }

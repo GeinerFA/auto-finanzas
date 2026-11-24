@@ -1,3 +1,7 @@
+import { cookies } from "next/headers";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { parseTheme, THEME_COOKIE } from "@/lib/theme";
+
 const ERRORS: Record<string, string> = {
   cancelado: "Cancelaste el inicio de sesión.",
   sesion: "La sesión de inicio expiró. Probá de nuevo.",
@@ -11,24 +15,28 @@ export default async function LoginPage({
   searchParams: Promise<{ next?: string; error?: string }>;
 }) {
   const { next, error } = await searchParams;
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   const href = `/api/auth/google${next ? `?next=${encodeURIComponent(next)}` : ""}`;
 
   return (
-    <div className="flex min-h-[80dvh] flex-col justify-center">
-      <div className="mb-8 text-center">
-        <div className="mx-auto mb-3 flex size-16 items-center justify-center rounded-2xl bg-brand text-3xl font-bold text-brand-ink">
+    <div className="relative flex min-h-[85dvh] flex-col justify-center">
+      <div className="absolute top-0 right-0">
+        <ThemeToggle initial={theme} />
+      </div>
+      <div className="mb-8 animate-fade-up text-center">
+        <div className="mx-auto mb-3 flex size-16 animate-pop shadow-lg shadow-brand/30 items-center justify-center rounded-2xl bg-brand text-3xl font-bold text-brand-ink">
           ₡
         </div>
         <h1 className="text-2xl font-bold">Auto Finanzas</h1>
         <p className="text-sm text-muted">Tu presupuesto quincenal</p>
       </div>
-      <div className="card space-y-3">
+      <div className="card animate-fade-up space-y-3 [animation-delay:120ms]">
         {/* Enlace normal (no fetch): Google necesita una navegación completa. */}
-        <a href={href} className="btn-ghost w-full">
+        <a href={href} className="btn-ghost group w-full hover:shadow-md">
           <GoogleLogo />
           Continuar con Google
         </a>
-        {error && <p className="text-center text-sm text-bad">{ERRORS[error] ?? "No se pudo iniciar sesión."}</p>}
+        {error && <p className="animate-fade-up text-center text-sm text-bad">{ERRORS[error] ?? "No se pudo iniciar sesión."}</p>}
       </div>
     </div>
   );

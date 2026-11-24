@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+/* El modo oscuro se activa por data-theme="dark" o, en modo "system", por la preferencia del SO. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
 @theme {
   --color-bg: #f6f7f9;
   --color-card: #ffffff;
@@ -12,10 +24,88 @@
   --color-warn: #b45309;
   --color-bad: #b91c1c;
   --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --animate-page-in: page-in 0.45s var(--ease-out-expo) both;
+  --animate-fade-up: fade-up 0.5s var(--ease-out-expo) both;
+  --animate-pop: pop 0.35s var(--ease-spring) both;
+  --animate-bar: bar-grow 0.9s var(--ease-out-expo) both;
+  --animate-toast: toast 2.4s var(--ease-out-expo) both;
+  --animate-shake: shake 0.4s ease-in-out;
+  --animate-draw: draw 0.45s 0.15s var(--ease-out-expo) both;
+
+  @keyframes page-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.98);
+    }
+  }
+  @keyframes pop {
+    0% {
+      transform: scale(0.88);
+    }
+    60% {
+      transform: scale(1.06);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  @keyframes bar-grow {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes toast {
+    0% {
+      opacity: 0;
+      transform: translate(-50%, -16px) scale(0.95);
+    }
+    12%,
+    82% {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -8px) scale(0.98);
+    }
+  }
+  @keyframes shake {
+    20%,
+    60% {
+      transform: translateX(-6px);
+    }
+    40%,
+    80% {
+      transform: translateX(6px);
+    }
+  }
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 24;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+:root {
+  color-scheme: light;
+}
+
+@layer base {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
     --color-bg: #0b0f14;
     --color-card: #151b23;
     --color-ink: #e5e7eb;
@@ -26,6 +116,21 @@
     --color-good: #4ade80;
     --color-warn: #fbbf24;
     --color-bad: #f87171;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --color-bg: #0b0f14;
+      --color-card: #151b23;
+      --color-ink: #e5e7eb;
+      --color-muted: #9ca3af;
+      --color-line: #263040;
+      --color-brand: #2dd4bf;
+      --color-brand-ink: #04211e;
+      --color-good: #4ade80;
+      --color-warn: #fbbf24;
+      --color-bad: #f87171;
+    }
   }
 }
 
@@ -39,6 +144,9 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease;
 }
 
 /* iOS hace zoom en inputs con fuente < 16px */
@@ -49,34 +157,99 @@ textarea {
 }
 
 @utility card {
-  @apply rounded-2xl border border-line bg-card p-4;
+  @apply rounded-2xl border border-line bg-card p-4 transition-[border-color,box-shadow,transform,background-color] duration-300;
+}
+/* Tarjeta tocable: se levanta en hover (escritorio) y se hunde al tocar. */
+@utility card-link {
+  @apply card ease-(--ease-out-expo) hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-lg hover:shadow-black/5 active:translate-y-0 active:scale-[0.99];
 }
 @utility btn {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-medium transition active:scale-[0.98] disabled:opacity-50;
+  @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 font-medium transition duration-200 ease-(--ease-out-expo) select-none active:scale-[0.96] disabled:cursor-default disabled:opacity-60;
 }
 @utility btn-primary {
-  @apply btn bg-brand text-brand-ink;
+  @apply btn bg-brand text-brand-ink shadow-sm shadow-brand/20 hover:brightness-110 hover:shadow-md hover:shadow-brand/30;
 }
 @utility btn-ghost {
-  @apply btn border border-line bg-card;
+  @apply btn border border-line bg-card hover:border-brand/40;
 }
 @utility field {
-  @apply min-h-11 w-full rounded-xl border border-line bg-card px-3 outline-none focus:border-brand;
+  @apply min-h-11 w-full rounded-xl border border-line bg-card px-3 transition outline-none focus:border-brand focus:ring-4 focus:ring-brand/15;
 }
 @utility chip {
-  @apply inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-card px-3.5 text-sm whitespace-nowrap transition active:scale-95;
+  @apply inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-card px-3.5 text-sm whitespace-nowrap transition duration-200 select-none hover:border-brand/50 active:scale-95;
 }
 @utility label {
   @apply mb-1.5 block text-xs font-semibold tracking-wide text-muted uppercase;
 }
 
-/* Chip seleccionado (radio oculto + chip) */
+/* Chip seleccionado (radio oculto + chip): rebota al elegirlo */
 .peer:checked + .chip {
   border-color: var(--color-brand);
   background: var(--color-brand);
   color: var(--color-brand-ink);
+  animation: var(--animate-pop);
 }
 .peer:focus-visible + .chip {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
+}
+
+/* Entrada escalonada de los hijos directos (en capa components: las utilidades animate-* la sobrescriben) */
+@layer components {
+  .stagger > * {
+    animation: var(--animate-fade-up);
+  }
+  .stagger > :nth-child(2) { animation-delay: 50ms; }
+  .stagger > :nth-child(3) { animation-delay: 100ms; }
+  .stagger > :nth-child(4) { animation-delay: 150ms; }
+  .stagger > :nth-child(5) { animation-delay: 200ms; }
+  .stagger > :nth-child(6) { animation-delay: 250ms; }
+  .stagger > :nth-child(7) { animation-delay: 300ms; }
+  .stagger > :nth-child(8) { animation-delay: 350ms; }
+  .stagger > :nth-child(n + 9) { animation-delay: 400ms; }
+}
+
+/* Acordeón (<details>) con altura animada donde el navegador lo soporta */
+:root {
+  interpolate-size: allow-keywords;
+}
+details.acc::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition:
+    block-size 0.35s var(--ease-out-expo),
+    content-visibility 0.35s allow-discrete;
+}
+details.acc[open]::details-content {
+  block-size: auto;
+}
+details.acc > summary {
+  list-style: none;
+  cursor: pointer;
+}
+details.acc > summary::-webkit-details-marker {
+  display: none;
+}
+details.acc .chev {
+  transition: transform 0.3s var(--ease-out-expo);
+}
+details.acc[open] .chev {
+  transform: rotate(90deg);
+}
+
+/* Cambio de tema: revelado circular desde el botón (View Transitions API) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

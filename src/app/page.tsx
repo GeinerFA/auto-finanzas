@@ -1,8 +1,14 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
-import { getCategories, getDailyClose, getTransactionsInRange, latestFxRate, quincenaBudget, txCRC } from "@/lib/data";
-import { formatCRC } from "@/lib/money";
-import { daysBetweenInclusive, quincenaOf, todayCR } from "@/lib/periods";
+import { AnimatedCRC } from "@/components/animated-number";
+import { Icon } from "@/components/icons";
+import { ProgressBar } from "@/components/progress-bar";
 import { PushSetup } from "@/components/push-setup";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { getCategories, getDailyClose, getTransactionsInRange, latestFxRate, quincenaBudget, txCRC } from "@/lib/data";
+import { formatCRC, formatMoney, METHOD_LABELS } from "@/lib/money";
+import { daysBetweenInclusive, parseYmd, quincenaOf, todayCR } from "@/lib/periods";
+import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { logout } from "./login/actions";
 
 export const dynamic = "force-dynamic";
@@ -10,12 +16,13 @@ export const dynamic = "force-dynamic";
 export default async function Dashboard() {
   const today = todayCR();
   const q = quincenaOf(today);
-  const [txs, categories, budget, rate, close] = await Promise.all([
+  const [txs, categories, budget, rate, close, jar] = await Promise.all([
     getTransactionsInRange(q.start, q.end),
     getCategories(),
     quincenaBudget(q),
     latestFxRate(),
     getDailyClose(today),
+    cookies(),
   ]);
 
   const spentByCat = new Map<number | null, number>();
@@ -28,92 +35,140 @@ export default async function Dashboard() {
   const remaining = totalBudget - spent;
 
   const rows = categories
-    .map((c) => ({ ...c, spent: spentByCat.get(c.id) ?? 0, budget: budget.get(c.id)?.amountMinor ?? 0 }))
+    .map((c) => ({
+      ...c,
+      spent: spentByCat.get(c.id) ?? 0,
+      budget: budget.get(c.id)?.amountMinor ?? 0,
+      txs: txs.filter((t) => t.categoryId === c.id),
+    }))
     .filter((r) => r.spent > 0 || r.budget > 0)
     .sort((a, b) => b.budget - a.budget || b.spent - a.spent);
   const uncategorized = spentByCat.get(null) ?? 0;
 
   return (
-    <div className="space-y-4">
-      <header className="flex items-center justify-between">
-        <div>
+    <div className="stagger space-y-4">
+      <header className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
           <p className="text-sm text-muted">Quincena {q.label}</p>
           <h1 className="text-xl font-bold">Auto Finanzas</h1>
         </div>
-        <form action={logout}>
-          <button className="text-sm text-muted">Salir</button>
-        </form>
+        <div className="flex items-center gap-2">
+          <ThemeToggle initial={parseTheme(jar.get(THEME_COOKIE)?.value)} />
+          <form action={logout}>
+            <button className="btn-ghost size-10 min-h-0 px-0" aria-label="Salir" title="Salir">
+              <Icon name="logout" className="size-4" />
+            </button>
+          </form>
+        </div>
       </header>
 
       <section className="card space-y-3">
-        <div className="flex items-end justify-between">
+        <div className="flex items-end justify-between gap-3">
           <div>
             <p className="label">Gastado</p>
-            <p className="text-3xl font-bold">{formatCRC(spent)}</p>
+            <AnimatedCRC value={spent} className="block text-3xl font-bold" />
             {totalBudget > 0 && <p className="text-sm text-muted">de {formatCRC(totalBudget)}</p>}
           </div>
           {totalBudget > 0 && (
             <div className="text-right">
               <p className="label">{remaining >= 0 ? "Disponible" : "Excedido"}</p>
-              <p className={`text-xl font-semibold ${remaining >= 0 ? "text-good" : "text-bad"}`}>
-                {formatCRC(Math.abs(remaining))}
-              </p>
+              <AnimatedCRC
+                value={Math.abs(remaining)}
+                className={`block text-xl font-semibold ${remaining >= 0 ? "text-good" : "text-bad"}`}
+              />
               {remaining > 0 && (
-                <p className="text-xs text-muted">≈ {formatCRC(Math.floor(remaining / daysLeft))}/día · {daysLeft} días</p>
+                <p className="text-xs text-muted">
+                  ≈ {formatCRC(Math.floor(remaining / daysLeft))}/día · {daysLeft} {daysLeft === 1 ? "día" : "días"}
+                </p>
               )}
             </div>
           )}
         </div>
-        {totalBudget > 0 && <Bar value={spent} max={totalBudget} />}
+        {totalBudget > 0 && <ProgressBar value={spent} max={totalBudget} delay={150} />}
       </section>
 
-      <Link href="/cierre" className="card flex items-center justify-between">
+      <Link href="/cierre" className="card-link group flex items-center justify-between">
         <div>
-          <p className="font-medium">Hoy: {formatCRC(todayTotal)}</p>
-          <p className="text-sm text-muted">
-            {close ? "Día cerrado ✓" : pending > 0 ? `${pending} pendiente(s) por categorizar` : "Cierre pendiente"}
+          <p className="font-medium">
+            Hoy: <AnimatedCRC value={todayTotal} />
+          </p>
+          <p className="flex items-center gap-1.5 text-sm text-muted">
+            <span
+              className={`inline-block size-2 rounded-full ${close ? "bg-good" : pending > 0 ? "animate-pulse bg-warn" : "bg-muted"}`}
+            />
+            {close ? "Día cerrado" : pending > 0 ? `${pending} pendiente(s) por categorizar` : "Cierre pendiente"}
           </p>
         </div>
-        <span className="text-brand">Ir al cierre ›</span>
+        <span className="flex items-center gap-1 text-sm font-medium text-brand">
+          Ir al cierre
+          <Icon name="chevronRight" className="size-4 transition-transform duration-300 group-hover:translate-x-1" />
+        </span>
       </Link>
 
-      <section className="card space-y-3">
-        <h2 className="font-semibold">Por categoría</h2>
+      <section className="card">
+        <h2 className="mb-2 font-semibold">Por categoría</h2>
         {rows.length === 0 && (
           <p className="text-sm text-muted">
-            Sin presupuesto ni gastos todavía. Armá tu <Link href="/plan" className="text-brand">plan</Link>.
+            Sin presupuesto ni gastos todavía. Armá tu{" "}
+            <Link href="/plan" className="text-brand underline-offset-2 hover:underline">
+              plan
+            </Link>
+            .
           </p>
         )}
-        {rows.map((r) => (
-          <div key={r.id}>
-            <div className="mb-1 flex justify-between text-sm">
-              <span>
-                {r.name}
-              </span>
-              <span className="text-muted">
-                {formatCRC(r.spent)}
-                {r.budget > 0 && ` / ${formatCRC(r.budget)}`}
-              </span>
-            </div>
-            {r.budget > 0 && <Bar value={r.spent} max={r.budget} />}
-          </div>
-        ))}
+        <div className="divide-y divide-line">
+          {rows.map((r, i) => (
+            <details key={r.id} className="acc group/acc">
+              <summary className="-mx-2 rounded-xl px-2 py-2.5 transition-colors hover:bg-line/40">
+                <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <Icon name="chevronRight" className="chev size-3.5 text-muted" strokeWidth={2.4} />
+                    {r.name}
+                    {r.budget > 0 && r.spent >= r.budget * 0.8 && (
+                      <span
+                        className={`rounded-full px-1.5 text-[10px] font-semibold uppercase ${
+                          r.spent >= r.budget ? "bg-bad/15 text-bad" : "bg-warn/15 text-warn"
+                        }`}
+                      >
+                        {r.spent >= r.budget ? "100 %" : "80 %"}
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-muted">
+                    {formatCRC(r.spent)}
+                    {r.budget > 0 && ` / ${formatCRC(r.budget)}`}
+                  </span>
+                </div>
+                {r.budget > 0 && <ProgressBar value={r.spent} max={r.budget} delay={200 + i * 60} />}
+              </summary>
+              <div className="pb-3 pl-5">
+                {r.txs.length === 0 ? (
+                  <p className="text-xs text-muted">Sin movimientos esta quincena.</p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {r.txs.slice(0, 8).map((t) => (
+                      <li key={t.id} className="flex justify-between gap-2 text-xs">
+                        <span className="min-w-0 truncate text-muted">
+                          {parseYmd(t.localDate).day}/{parseYmd(t.localDate).month} · {METHOD_LABELS[t.method]}
+                          {t.merchant ? ` · ${t.merchant}` : ""}
+                          {t.note ? ` · ${t.note}` : ""}
+                        </span>
+                        <span className="font-medium whitespace-nowrap">{formatMoney(t.amountMinor, t.currency)}</span>
+                      </li>
+                    ))}
+                    {r.txs.length > 8 && <li className="text-xs text-muted">y {r.txs.length - 8} más…</li>}
+                  </ul>
+                )}
+              </div>
+            </details>
+          ))}
+        </div>
         {uncategorized > 0 && (
-          <p className="text-sm text-muted">Sin categoría: {formatCRC(uncategorized)}</p>
+          <p className="mt-2 text-sm text-muted">Sin categoría: {formatCRC(uncategorized)}</p>
         )}
       </section>
 
       <PushSetup vapidPublicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />
-    </div>
-  );
-}
-
-function Bar({ value, max }: { value: number; max: number }) {
-  const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
-  const color = value >= max ? "bg-bad" : value >= max * 0.8 ? "bg-warn" : "bg-brand";
-  return (
-    <div className="h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-      <div className={`h-full rounded-full ${color}`} style={{ width: `${pct}%` }} />
     </div>
   );
 }

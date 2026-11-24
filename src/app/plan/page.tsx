@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { AnimatedCRC } from "@/components/animated-number";
+import { Icon } from "@/components/icons";
+import { ProgressBar } from "@/components/progress-bar";
+import { SubmitButton } from "@/components/submit-button";
 import { getActivePlanned, getCategories, incomeForMonth } from "@/lib/data";
 import { formatCRC } from "@/lib/money";
 import { daysInMonth, formatMonth, makeQuincena, monthKey, todayCR, ymd } from "@/lib/periods";
@@ -42,14 +46,14 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   for (const r of rows) byCategory.set(r.categoryId, [...(byCategory.get(r.categoryId) ?? []), r]);
 
   return (
-    <div className="space-y-4">
+    <div className="stagger space-y-4">
       <header className="flex items-center justify-between">
         <Link href={`/plan?m=${shiftMonth(month, -1)}`} className="btn-ghost px-3" aria-label="Mes anterior">
-          ‹
+          <Icon name="chevronLeft" />
         </Link>
         <h1 className="text-xl font-bold capitalize">Plan · {formatMonth(month)}</h1>
         <Link href={`/plan?m=${shiftMonth(month, 1)}`} className="btn-ghost px-3" aria-label="Mes siguiente">
-          ›
+          <Icon name="chevronRight" />
         </Link>
       </header>
 
@@ -61,17 +65,24 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         <dl className="grid grid-cols-3 gap-2 border-t border-line pt-3 text-center">
           <div>
             <dt className="label">Ingreso</dt>
-            <dd className="font-semibold">{formatCRC(incomeMinor)}</dd>
+            <dd className="font-semibold">
+              <AnimatedCRC value={incomeMinor} />
+            </dd>
           </div>
           <div>
             <dt className="label">Planeado</dt>
-            <dd className="font-semibold">{formatCRC(totalPlanned)}</dd>
+            <dd className="font-semibold">
+              <AnimatedCRC value={totalPlanned} />
+            </dd>
           </div>
           <div>
             <dt className="label">{free >= 0 ? "Libre" : "Faltante"}</dt>
-            <dd className={`font-bold ${free >= 0 ? "text-good" : "text-bad"}`}>{formatCRC(Math.abs(free))}</dd>
+            <dd className={`font-bold transition-colors ${free >= 0 ? "text-good" : "text-bad"}`}>
+              <AnimatedCRC value={Math.abs(free)} />
+            </dd>
           </div>
         </dl>
+        {incomeMinor > 0 && <ProgressBar value={totalPlanned} max={incomeMinor} delay={150} />}
         <p className="text-center text-xs text-muted">
           Q1 ({q1.label}): {formatCRC(totalQ1)} · Q2 ({q2.label}): {formatCRC(totalQ2)}
         </p>
@@ -90,7 +101,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
               </p>
               <ul className="divide-y divide-line rounded-xl border border-line">
                 {items.map((r) => (
-                  <li key={r.id} className="flex items-center justify-between gap-2 px-3 py-2">
+                  <li key={r.id} className="flex animate-fade-up items-center justify-between gap-2 px-3 py-2 transition-colors hover:bg-line/30">
                     <div className="min-w-0">
                       <p className="truncate text-sm">{r.name}</p>
                       <p className="text-xs text-muted">
@@ -103,9 +114,13 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                       <span className="text-sm font-medium whitespace-nowrap">{formatCRC(r.month)}</span>
                       <form action={deactivatePlanned}>
                         <input type="hidden" name="id" value={r.id} />
-                        <button className="px-2 text-muted" aria-label={`Quitar ${r.name}`}>
-                          ✕
-                        </button>
+                        <SubmitButton
+                          className="btn size-8 min-h-0 px-0 text-muted hover:bg-bad/10 hover:text-bad"
+                          ariaLabel={`Quitar ${r.name}`}
+                          pendingText=""
+                        >
+                          <Icon name="x" className="size-4" />
+                        </SubmitButton>
                       </form>
                     </div>
                   </li>
