@@ -6,6 +6,14 @@ import { pushSubscriptions } from "@/db/schema";
 
 export type PushPayload = { title: string; body: string; url?: string; tag?: string };
 
+/** web-push exige "mailto:correo" o una URL https. Si viene solo el correo, se le agrega "mailto:". */
+export function normalizeVapidSubject(raw: string): string {
+  const s = raw.trim();
+  if (/^(mailto:|https:\/\/)/i.test(s)) return s;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) return `mailto:${s}`;
+  throw new Error("VAPID_SUBJECT debe ser mailto:tu-correo@ejemplo.com");
+}
+
 let configured = false;
 function configure() {
   if (configured) return;
@@ -13,7 +21,7 @@ function configure() {
   const priv = process.env.VAPID_PRIVATE_KEY;
   const subject = process.env.VAPID_SUBJECT;
   if (!pub || !priv || !subject) throw new Error("Faltan las llaves VAPID");
-  webpush.setVapidDetails(subject, pub, priv);
+  webpush.setVapidDetails(normalizeVapidSubject(subject), pub, priv);
   configured = true;
 }
 
