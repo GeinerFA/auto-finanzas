@@ -59,6 +59,7 @@ El dueño usa **Windows (PC), macOS (MacBook Air 2015, Monterey) e iOS (iPhone)*
 - Envía push a todas las suscripciones: "¿Cómo te fue hoy? Revisá tus gastos" con resumen (`₡X en N movimientos`), abre `/cierre`.
 - `/cierre` muestra el día agrupado por método de pago, permite categorizar pendientes de Apple Pay, agregar lo que falte (efectivo/SINPE) y marcar el día como cerrado (`daily_closes`). Opcional: ingresar el efectivo contado en billetera para ver diferencia.
 - Mientras el día está abierto, cada movimiento se edita en línea (monto, método, categoría, nota) o se borra (`updateTransaction` / `deleteTransaction` en `src/app/cierre/actions.ts`). La moneda y el `fx_rate` se conservan. Sin categoría → vuelve a `pending`. El servidor rechaza editar, categorizar o borrar movimientos de un día cerrado: hay que reabrirlo.
+- `/cierre/dias?m=YYYY-MM`: calendario del mes con el estado de cada día (cerrado / sin cerrar / sin movimientos) y total. Un día "sin cerrar" = día anterior a hoy con movimientos y sin `daily_closes` (`getUnclosedDays`). Se puede cerrar cualquier día pasado desde `/cierre?d=YYYY-MM-DD`; "Editar día" lo reabre. El cierre y el Inicio avisan de días pendientes y sugieren el más antiguo primero (para que el efectivo esperado cuadre en orden).
 - Si el día ya está cerrado, el cron no notifica.
 
 ### Push en cada plataforma

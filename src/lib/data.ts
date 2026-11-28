@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lt, lte } from "drizzle-orm";
 import { db } from "@/db";
 import {
   budgets,
@@ -79,5 +79,48 @@ export async function quincenaBudget(q: Quincena): Promise<Map<number, { amountM
     out.set(p.categoryId, { amountMinor: prev + v, manual: false });
   }
   for (const b of manual) out.set(b.categoryId, { amountMinor: b.amountMinor, manual: true });
+  return out;
+}
+
+/**
+ * Días anteriores a `before` que tienen movimientos y no se cerraron (más recientes primero).
+ * Un día sin movimientos no cuenta como pendiente.
+ */
+export async function getUnclosedDays(before: string, limit = 60): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ day: transactions.localDate })
+    .from(transactions)
+    .leftJoin(dailyCloses, eq(dailyCloses.date, transactions.localDate))
+    .where(and(lt(transactions.localDate, before), isNull(dailyCloses.date)))
+    .orderBy(desc(transactions.localDate))
+    .limit(limit);
+  return rows.map((r) => r.day);
+}
+
+export type DaySummary = { totalMinor: number; count: number; pending: number; closed: boolean };
+
+/** Resumen por día de un rango: total en CRC, cantidad de movimientos, pendientes y si está cerrado. */
+export async function getDaySummaries(start: string, end: string): Promise<Map<string, DaySummary>> {
+  const [txs, closes, rate] = await Promise.all([
+    getTransactionsInRange(start, end),
+    db
+      .select({ date: dailyCloses.date })
+      .from(dailyCloses)
+      .where(and(gte(dailyCloses.date, start), lte(dailyCloses.date, end))),
+    latestFxRate(),
+  ]);
+  const out = new Map<string, DaySummary>();
+  const get = (day: string) => {
+    let s = out.get(day);
+    if (!s) out.set(day, (s = { totalMinor: 0, count: 0, pending: 0, closed: false }));
+    return s;
+  };
+  for (const t of txs) {
+    const s = get(t.localDate);
+    s.totalMinor += txCRC(t, rate);
+    s.count++;
+    if (t.status === "pending") s.pending++;
+  }
+  for (const c of closes) get(c.date).closed = true;
   return out;
 }

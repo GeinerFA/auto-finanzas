@@ -5,9 +5,9 @@ import { Icon } from "@/components/icons";
 import { SubmitButton } from "@/components/submit-button";
 import { db } from "@/db";
 import { dailyCloses, transactions, type PaymentMethod } from "@/db/schema";
-import { getCategories, getDailyClose, getTransactionsInRange, latestFxRate, txCRC } from "@/lib/data";
+import { getCategories, getDailyClose, getTransactionsInRange, getUnclosedDays, latestFxRate, txCRC } from "@/lib/data";
 import { formatCRC, formatMoney, METHOD_LABELS } from "@/lib/money";
-import { addDays, formatDayLong, formatTimeCR, isYmd, todayCR } from "@/lib/periods";
+import { addDays, formatDayLong, formatTimeCR, isYmd, monthKey, todayCR } from "@/lib/periods";
 import { categorize, closeDay, reopenDay } from "./actions";
 import { TransactionRow } from "./transaction-row";
 
@@ -39,12 +39,16 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
   const today = todayCR();
   const day = d && isYmd(d) && d <= today ? d : today;
 
-  const [txs, categories, close, rate] = await Promise.all([
+  const [txs, categories, close, rate, unclosed] = await Promise.all([
     getTransactionsInRange(day, day),
     getCategories(),
     getDailyClose(day),
     latestFxRate(),
+    getUnclosedDays(today),
   ]);
+  // Otros días pendientes; se sugiere el más antiguo primero (así el efectivo esperado cuadra en orden).
+  const otherUnclosed = unclosed.filter((u) => u !== day);
+  const nextUnclosed = otherUnclosed.at(-1);
   const expected = await expectedCash(day, rate);
   const categoryOptions = categories.map((c) => ({ id: c.id, name: c.name }));
 
@@ -75,6 +79,37 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
           <span className="w-11" />
         )}
       </header>
+
+      <div className="flex items-center justify-between gap-2">
+        <Link
+          href={`/cierre/dias?m=${monthKey(day)}`}
+          className="btn-ghost min-h-9 gap-1.5 px-3 text-sm"
+        >
+          <Icon name="calendar" className="size-4" />
+          Ver todos los días
+        </Link>
+        {day !== today && (
+          <Link href="/cierre" className="text-sm font-medium text-brand underline-offset-2 hover:underline">
+            Ir a hoy
+          </Link>
+        )}
+      </div>
+
+      {otherUnclosed.length > 0 && nextUnclosed && (
+        <Link
+          href={`/cierre?d=${nextUnclosed}`}
+          className="card-link group flex items-center justify-between gap-3 border-warn/50 py-3"
+        >
+          <span className="flex items-center gap-2 text-sm">
+            <span className="size-2 shrink-0 animate-pulse rounded-full bg-warn" />
+            <span>
+              {otherUnclosed.length === 1 ? "Tenés 1 día sin cerrar" : `Tenés ${otherUnclosed.length} días sin cerrar`}
+              <span className="block text-xs text-muted capitalize">{formatDayLong(nextUnclosed)}</span>
+            </span>
+          </span>
+          <Icon name="chevronRight" className="size-4 shrink-0 text-warn transition-transform group-hover:translate-x-0.5" />
+        </Link>
+      )}
 
       <section className="card flex items-end justify-between">
         <div>
@@ -174,11 +209,21 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
             </p>
           )}
           {close.note && <p className="text-sm text-muted">{close.note}</p>}
+          {nextUnclosed && (
+            <Link href={`/cierre?d=${nextUnclosed}`} className="btn-primary w-full">
+              Siguiente día sin cerrar
+              <Icon name="chevronRight" className="size-4" />
+            </Link>
+          )}
           <form action={reopenDay}>
             <input type="hidden" name="date" value={day} />
-            <SubmitButton className="btn-ghost w-full" pendingText="Reabriendo…">
-              Reabrir día
+            <SubmitButton className="btn-ghost w-full" pendingText="Abriendo…">
+              <Icon name="pencil" className="size-4" />
+              Editar día
             </SubmitButton>
+            <p className="mt-1.5 text-center text-xs text-muted">
+              Lo reabre para corregir movimientos, efectivo o nota. Después volvé a cerrarlo.
+            </p>
           </form>
         </section>
       ) : (

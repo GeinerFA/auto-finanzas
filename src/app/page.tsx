@@ -6,7 +6,15 @@ import { Icon } from "@/components/icons";
 import { ProgressBar } from "@/components/progress-bar";
 import { PushSetup } from "@/components/push-setup";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { getCategories, getDailyClose, getTransactionsInRange, latestFxRate, quincenaBudget, txCRC } from "@/lib/data";
+import {
+  getCategories,
+  getDailyClose,
+  getTransactionsInRange,
+  getUnclosedDays,
+  latestFxRate,
+  quincenaBudget,
+  txCRC,
+} from "@/lib/data";
 import { formatCRC, formatMoney, METHOD_LABELS } from "@/lib/money";
 import { daysBetweenInclusive, parseYmd, quincenaOf, todayCR } from "@/lib/periods";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
@@ -17,13 +25,14 @@ export const dynamic = "force-dynamic";
 export default async function Dashboard() {
   const today = todayCR();
   const q = quincenaOf(today);
-  const [txs, categories, budget, rate, close, jar] = await Promise.all([
+  const [txs, categories, budget, rate, close, jar, unclosed] = await Promise.all([
     getTransactionsInRange(q.start, q.end),
     getCategories(),
     quincenaBudget(q),
     latestFxRate(),
     getDailyClose(today),
     cookies(),
+    getUnclosedDays(today),
   ]);
 
   const spentByCat = new Map<number | null, number>();
@@ -102,6 +111,11 @@ export default async function Dashboard() {
             />
             {close ? "Día cerrado" : pending > 0 ? `${pending} pendiente(s) por categorizar` : "Cierre pendiente"}
           </p>
+          {unclosed.length > 0 && (
+            <p className="mt-0.5 text-xs font-medium text-warn">
+              {unclosed.length === 1 ? "1 día anterior sin cerrar" : `${unclosed.length} días anteriores sin cerrar`}
+            </p>
+          )}
         </div>
         <span className="flex items-center gap-1 text-sm font-medium text-brand">
           Ir al cierre
