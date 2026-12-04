@@ -3,10 +3,10 @@ import { AnimatedCRC } from "@/components/animated-number";
 import { Icon } from "@/components/icons";
 import { ProgressBar } from "@/components/progress-bar";
 import { SubmitButton } from "@/components/submit-button";
-import { getActivePlanned, getCategories, getPlannedPayments, incomeForMonth } from "@/lib/data";
+import { getActivePlanned, getCategories, getLinkableApplePay, getPlannedPayments, incomeForMonth } from "@/lib/data";
 import { formatCRC } from "@/lib/money";
 import { daysInMonth, formatMonth, makeQuincena, monthKey, todayCR, ymd } from "@/lib/periods";
-import { amountInRange, describeSchedule, FREQUENCY_UNIT, paymentDueDates } from "@/lib/plan";
+import { amountInRange, describeSchedule, FREQUENCY_UNIT, scheduleDues } from "@/lib/plan";
 import { deactivatePlanned } from "./actions";
 import { IncomeForm, PlannedForm } from "./forms";
 import { PaymentChecks } from "./payment-checks";
@@ -29,11 +29,12 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const q1 = makeQuincena(y, mo, 1);
   const q2 = makeQuincena(y, mo, 2);
 
-  const [income, planned, categories, payments] = await Promise.all([
+  const [income, planned, categories, payments, linkable] = await Promise.all([
     incomeForMonth(month),
     getActivePlanned(),
     getCategories(),
     getPlannedPayments(start, end),
+    getLinkableApplePay(start, end),
   ]);
   const catById = new Map(categories.map((c) => [c.id, c]));
   const paidByKey = new Map(payments.map((p) => [`${p.plannedExpenseId}|${p.dueDate}`, p]));
@@ -43,15 +44,22 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
     month: amountInRange(p, start, end),
     q1: amountInRange(p, q1.start, q1.end),
     q2: amountInRange(p, q2.start, q2.end),
-    dues: paymentDueDates(p, start, end).map((date) => {
-      const paid = paidByKey.get(`${p.id}|${date}`);
-      return { date, paid: paid ? { amountMinor: paid.amountMinor, paidOn: paid.paidOn } : null };
+    dues: scheduleDues(p, start, end, (date) => paidByKey.get(`${p.id}|${date}`)?.amountMinor ?? null).map((d) => {
+      const paid = paidByKey.get(`${p.id}|${d.date}`);
+      return {
+        date: d.date,
+        expectedMinor: d.expectedMinor,
+        paid: paid ? { amountMinor: paid.amountMinor, paidOn: paid.paidOn } : null,
+      };
     }),
   }));
   const totalPlanned = rows.reduce((s, r) => s + r.month, 0);
-  // Pagado = monto real de los pagos marcados; Falta = lo planeado de las fechas que siguen sin marcar.
+  // Pagado = monto real de los pagos marcados; Falta = lo esperado (con arrastre) de las fechas sin marcar.
   const totalPaid = rows.reduce((s, r) => s + r.dues.reduce((a, d) => a + (d.paid?.amountMinor ?? 0), 0), 0);
-  const totalPending = rows.reduce((s, r) => s + r.dues.filter((d) => !d.paid).length * r.amountMinor, 0);
+  const totalPending = rows.reduce(
+    (s, r) => s + r.dues.filter((d) => !d.paid).reduce((a, d) => a + d.expectedMinor, 0),
+    0,
+  );
   const hasChecks = rows.some((r) => r.dues.length > 0);
   const totalQ1 = rows.reduce((s, r) => s + r.q1, 0);
   const totalQ2 = rows.reduce((s, r) => s + r.q2, 0);
@@ -139,6 +147,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                         amountMinor={r.amountMinor}
                         dues={r.dues}
                         today={today}
+                        linkable={linkable}
                       />
                     </div>
                     <div className="flex items-center gap-1">

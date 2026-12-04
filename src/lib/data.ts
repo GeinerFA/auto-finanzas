@@ -13,8 +13,8 @@ import {
   type Transaction,
 } from "@/db/schema";
 import { toCRCMinor } from "./money";
-import type { Quincena } from "./periods";
-import { amountInRange } from "./plan";
+import { daysInMonth, parseYmd, ymd, type Quincena } from "./periods";
+import { amountInRange, dueBudget, scheduleDues } from "./plan";
 
 export async function getCategories() {
   return db.select().from(categories).where(eq(categories.active, true)).orderBy(asc(categories.sort));
@@ -68,6 +68,36 @@ export async function getPlannedPayments(start: string, end: string) {
   }));
 }
 
+/**
+ * Movimientos de Apple Pay de [start, end] que todavía no son el pago de ningún gasto planeado:
+ * candidatos para ligarlos a una fecha del plan. Más recientes primero.
+ */
+export async function getLinkableApplePay(start: string, end: string) {
+  const [rows, rate] = await Promise.all([
+    db
+      .select({ tx: transactions })
+      .from(transactions)
+      .leftJoin(plannedPayments, eq(plannedPayments.transactionId, transactions.id))
+      .where(
+        and(
+          eq(transactions.method, "apple_pay"),
+          gte(transactions.localDate, start),
+          lte(transactions.localDate, end),
+          isNull(plannedPayments.id),
+        ),
+      )
+      .orderBy(desc(transactions.occurredAt)),
+    latestFxRate(),
+  ]);
+  return rows.map(({ tx }) => ({
+    id: tx.id,
+    merchant: tx.merchant,
+    localDate: tx.localDate,
+    amountMinor: txCRC(tx, rate),
+    pending: tx.status === "pending",
+  }));
+}
+
 export async function getDailyClose(day: string) {
   const [row] = await db.select().from(dailyCloses).where(eq(dailyCloses.date, day)).limit(1);
   return row ?? null;
@@ -97,13 +127,23 @@ export async function getActivePlanned() {
  * ajuste manual en `budgets` si existe; si no, suma de gastos planeados en ese rango.
  */
 export async function quincenaBudget(q: Quincena): Promise<Map<number, { amountMinor: number; manual: boolean }>> {
-  const [manual, planned] = await Promise.all([
+  const { year, month } = parseYmd(q.start);
+  const monthStart = ymd(year, month, 1);
+  const monthEnd = ymd(year, month, daysInMonth(year, month));
+  const [manual, planned, payments] = await Promise.all([
     db.select().from(budgets).where(eq(budgets.periodKey, q.key)),
     getActivePlanned(),
+    getPlannedPayments(monthStart, monthEnd),
   ]);
+  const paidByKey = new Map(payments.map((p) => [`${p.plannedExpenseId}|${p.dueDate}`, p.amountMinor]));
   const out = new Map<number, { amountMinor: number; manual: boolean }>();
   for (const p of planned) {
-    const v = amountInRange(p, q.start, q.end);
+    // Con fechas de pago, cada una aporta lo pagado o lo esperado con arrastre; si no tiene, el cálculo de siempre.
+    const dues = scheduleDues(p, monthStart, monthEnd, (date) => paidByKey.get(`${p.id}|${date}`) ?? null);
+    const v =
+      dues.length > 0
+        ? dues.filter((d) => d.date >= q.start && d.date <= q.end).reduce((s, d) => s + dueBudget(d), 0)
+        : amountInRange(p, q.start, q.end);
     const prev = out.get(p.categoryId)?.amountMinor ?? 0;
     out.set(p.categoryId, { amountMinor: prev + v, manual: false });
   }

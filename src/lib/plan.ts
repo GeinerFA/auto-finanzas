@@ -145,6 +145,32 @@ export function paymentDueDates(p: PlannedLike, start: string, end: string): str
   return out;
 }
 
+export type DueStatus = { date: string; expectedMinor: number; paidMinor: number | null };
+
+/**
+ * Fechas de pago de un mes con su monto esperado. Lo que un pago quedó corto (o se pasó) se arrastra a la
+ * siguiente fecha del mismo mes, para que el total del mes siga siendo el planeado: planeado 15 000 y pagado
+ * 10 000 → la siguiente espera 20 000. Nunca espera menos de 0. Una fecha sin pagar no arrastra nada.
+ * `monthStart`/`monthEnd` deben cubrir el mes completo para que el arrastre parta del primer pago.
+ */
+export function scheduleDues(
+  p: PlannedLike,
+  monthStart: string,
+  monthEnd: string,
+  paidOf: (date: string) => number | null,
+): DueStatus[] {
+  let carry = 0;
+  return paymentDueDates(p, monthStart, monthEnd).map((date) => {
+    const expectedMinor = Math.max(0, p.amountMinor + carry);
+    const paidMinor = paidOf(date);
+    carry = paidMinor === null ? 0 : expectedMinor - paidMinor;
+    return { date, expectedMinor, paidMinor };
+  });
+}
+
+/** Presupuesto de una fecha: lo pagado si ya se pagó (consume justo eso); si no, lo esperado con arrastre. */
+export const dueBudget = (d: DueStatus) => d.paidMinor ?? d.expectedMinor;
+
 /** Monto (céntimos CRC) que corresponde a un gasto planeado en el rango [start, end], ambos inclusive. */
 export function amountInRange(p: PlannedLike, start: string, end: string): number {
   if (end < start) return 0;

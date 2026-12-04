@@ -18,7 +18,7 @@ import {
 } from "@/lib/data";
 import { formatCRC, formatMoney, METHOD_LABELS } from "@/lib/money";
 import { addDays, daysInMonth, formatDayLong, formatTimeCR, isYmd, monthKey, parseYmd, todayCR, ymd } from "@/lib/periods";
-import { paymentDueDates } from "@/lib/plan";
+import { scheduleDues } from "@/lib/plan";
 import { closeDay, reopenDay } from "./actions";
 import { CategorizeChips, type PlannedOption } from "./categorize-chips";
 import { TransactionRow } from "./transaction-row";
@@ -69,13 +69,16 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
   const paidByKey = new Map(payments.map((p) => [`${p.plannedExpenseId}|${p.dueDate}`, p]));
   const plannedOptions: PlannedOption[] = planned
     .flatMap((p) =>
-      paymentDueDates(p, monthStart, monthEnd).map((dueDate) => ({
-        plannedId: p.id,
-        name: p.name,
-        dueDate,
-        amountMinor: p.amountMinor,
-        paidAmountMinor: paidByKey.get(`${p.id}|${dueDate}`)?.amountMinor ?? null,
-      })),
+      // El monto esperado incluye lo que se arrastra del pago anterior del mes.
+      scheduleDues(p, monthStart, monthEnd, (date) => paidByKey.get(`${p.id}|${date}`)?.amountMinor ?? null).map(
+        (d) => ({
+          plannedId: p.id,
+          name: p.name,
+          dueDate: d.date,
+          amountMinor: d.expectedMinor,
+          paidAmountMinor: d.paidMinor,
+        }),
+      ),
     )
     // Primero lo que falta pagar, por fecha.
     .sort((a, b) => Number(a.paidAmountMinor !== null) - Number(b.paidAmountMinor !== null) || a.dueDate.localeCompare(b.dueDate));
