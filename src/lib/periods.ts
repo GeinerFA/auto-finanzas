@@ -50,6 +50,11 @@ export function crDayBounds(day: string): { start: Date; end: Date } {
   return { start, end: new Date(start.getTime() + DAY_MS) };
 }
 
+/** Momento con que se registra un gasto del día `localDate`: ahora si es hoy; si no, el mediodía CR de ese día. */
+export function occurredAtForDay(localDate: string): Date {
+  return localDate === todayCR() ? new Date() : new Date(crDayBounds(localDate).start.getTime() + 12 * 3600e3);
+}
+
 export function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }

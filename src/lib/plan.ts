@@ -123,6 +123,28 @@ export function describeSchedule(s: Schedule): string {
   }
 }
 
+/**
+ * Fechas de pago que se pueden marcar como hechas dentro de [start, end]; cada una vale `amountMinor`.
+ * Los gastos diarios no se marcan (se registran en el día a día). Registros viejos sin `start_date`:
+ * mensual → su `due_day` (o el día 1); quincenal → el inicio de cada quincena; semanal → no se marcan.
+ */
+export function paymentDueDates(p: PlannedLike, start: string, end: string): string[] {
+  if (end < start || p.frequency === "diario") return [];
+  if (p.startDate) return occurrencesInRange({ ...p, startDate: p.startDate }, start, end);
+
+  const out: string[] = [];
+  for (const { year, month } of monthsInRange(start, end)) {
+    const dim = daysInMonth(year, month);
+    const days =
+      p.frequency === "mensual" ? [Math.min(p.dueDay ?? 1, dim)] : p.frequency === "quincenal" ? [1, 16] : [];
+    for (const d of days) {
+      const day = ymd(year, month, d);
+      if (day >= start && day <= end) out.push(day);
+    }
+  }
+  return out;
+}
+
 /** Monto (céntimos CRC) que corresponde a un gasto planeado en el rango [start, end], ambos inclusive. */
 export function amountInRange(p: PlannedLike, start: string, end: string): number {
   if (end < start) return 0;

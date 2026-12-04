@@ -3,12 +3,13 @@ import { AnimatedCRC } from "@/components/animated-number";
 import { Icon } from "@/components/icons";
 import { ProgressBar } from "@/components/progress-bar";
 import { SubmitButton } from "@/components/submit-button";
-import { getActivePlanned, getCategories, incomeForMonth } from "@/lib/data";
+import { getActivePlanned, getCategories, getPlannedPayments, incomeForMonth } from "@/lib/data";
 import { formatCRC } from "@/lib/money";
 import { daysInMonth, formatMonth, makeQuincena, monthKey, todayCR, ymd } from "@/lib/periods";
-import { amountInRange, describeSchedule, FREQUENCY_UNIT } from "@/lib/plan";
+import { amountInRange, describeSchedule, FREQUENCY_UNIT, paymentDueDates } from "@/lib/plan";
 import { deactivatePlanned } from "./actions";
 import { IncomeForm, PlannedForm } from "./forms";
+import { PaymentChecks } from "./payment-checks";
 
 export const dynamic = "force-dynamic";
 
@@ -20,23 +21,38 @@ function shiftMonth(month: string, n: number) {
 
 export default async function PlanPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   const { m } = await searchParams;
-  const month = m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : monthKey(todayCR());
+  const today = todayCR();
+  const month = m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : monthKey(today);
   const [y, mo] = month.split("-").map(Number) as [number, number];
   const start = ymd(y, mo, 1);
   const end = ymd(y, mo, daysInMonth(y, mo));
   const q1 = makeQuincena(y, mo, 1);
   const q2 = makeQuincena(y, mo, 2);
 
-  const [income, planned, categories] = await Promise.all([incomeForMonth(month), getActivePlanned(), getCategories()]);
+  const [income, planned, categories, payments] = await Promise.all([
+    incomeForMonth(month),
+    getActivePlanned(),
+    getCategories(),
+    getPlannedPayments(start, end),
+  ]);
   const catById = new Map(categories.map((c) => [c.id, c]));
+  const paidByKey = new Map(payments.map((p) => [`${p.plannedExpenseId}|${p.dueDate}`, p]));
 
   const rows = planned.map((p) => ({
     ...p,
     month: amountInRange(p, start, end),
     q1: amountInRange(p, q1.start, q1.end),
     q2: amountInRange(p, q2.start, q2.end),
+    dues: paymentDueDates(p, start, end).map((date) => {
+      const paid = paidByKey.get(`${p.id}|${date}`);
+      return { date, paid: paid ? { amountMinor: paid.amountMinor, paidOn: paid.paidOn } : null };
+    }),
   }));
   const totalPlanned = rows.reduce((s, r) => s + r.month, 0);
+  // Pagado = monto real de los pagos marcados; Falta = lo planeado de las fechas que siguen sin marcar.
+  const totalPaid = rows.reduce((s, r) => s + r.dues.reduce((a, d) => a + (d.paid?.amountMinor ?? 0), 0), 0);
+  const totalPending = rows.reduce((s, r) => s + r.dues.filter((d) => !d.paid).length * r.amountMinor, 0);
+  const hasChecks = rows.some((r) => r.dues.length > 0);
   const totalQ1 = rows.reduce((s, r) => s + r.q1, 0);
   const totalQ2 = rows.reduce((s, r) => s + r.q2, 0);
   const incomeMinor = income?.amountMinor ?? 0;
@@ -86,6 +102,13 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         <p className="text-center text-xs text-muted">
           Q1 ({q1.label}): {formatCRC(totalQ1)} · Q2 ({q2.label}): {formatCRC(totalQ2)}
         </p>
+        {hasChecks && (
+          <p className="text-center text-sm">
+            <span className="text-good">Pagado {formatCRC(totalPaid)}</span>
+            <span className="text-muted"> · </span>
+            <span className={totalPending > 0 ? "text-warn" : "text-muted"}>Falta {formatCRC(totalPending)}</span>
+          </p>
+        )}
       </section>
 
       <section className="card space-y-3">
@@ -110,6 +133,13 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                           ? ` · ${describeSchedule({ ...r, startDate: r.startDate })}`
                           : `${r.dueDay ? ` · día ${r.dueDay}` : ""}${r.weekdaysOnly ? " · L–V" : ""}`}
                       </p>
+                      <PaymentChecks
+                        plannedId={r.id}
+                        name={r.name}
+                        amountMinor={r.amountMinor}
+                        dues={r.dues}
+                        today={today}
+                      />
                     </div>
                     <div className="flex items-center gap-1">
                       <span className="text-sm font-medium whitespace-nowrap">{formatCRC(r.month)}</span>
@@ -134,7 +164,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
 
       <section className="card">
         <h2 className="mb-3 font-semibold">Agregar gasto planeado</h2>
-        <PlannedForm categories={categories.map((c) => ({ id: c.id, name: c.name }))} today={todayCR()} />
+        <PlannedForm categories={categories.map((c) => ({ id: c.id, name: c.name }))} today={today} />
       </section>
     </div>
   );

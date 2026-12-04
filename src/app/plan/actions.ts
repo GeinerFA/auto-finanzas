@@ -1,12 +1,21 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { monthlyIncomes, plannedExpenses } from "@/db/schema";
+import { monthlyIncomes, plannedExpenses, plannedPayments, transactions } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
-import { firstError, incomeSchema, plannedExpenseSchema } from "@/lib/validation";
+import { getDailyClose } from "@/lib/data";
+import { occurredAtForDay, todayCR } from "@/lib/periods";
+import { paymentDueDates } from "@/lib/plan";
+import {
+  firstError,
+  incomeSchema,
+  plannedExpenseSchema,
+  plannedOccurrenceSchema,
+  plannedPaymentSchema,
+} from "@/lib/validation";
 
 export type FormState = { ok?: boolean; error?: string; savedAt?: number };
 
@@ -50,6 +59,81 @@ export async function addPlanned(_prev: FormState, formData: FormData): Promise<
     weekdaysOnly: v.weekdaysOnly,
   });
   refresh();
+  return { ok: true, savedAt: Date.now() };
+}
+
+/** Marca como hecha una repetición de un gasto planeado: registra el gasto real con su categoría. */
+export async function markPlannedPaid(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireSession();
+  const parsed = plannedPaymentSchema.safeParse({
+    plannedId: formData.get("plannedId"),
+    dueDate: formData.get("dueDate"),
+    amount: formData.get("amount"),
+    method: formData.get("method"),
+    date: formData.get("date"),
+  });
+  if (!parsed.success) return { error: firstError(parsed.error) };
+  const v = parsed.data;
+  if (v.date > todayCR()) return { error: "La fecha de pago no puede ser futura" };
+
+  const [planned] = await db.select().from(plannedExpenses).where(eq(plannedExpenses.id, v.plannedId)).limit(1);
+  if (!planned || !planned.active) return { error: "El gasto planeado ya no existe" };
+  if (!paymentDueDates(planned, v.dueDate, v.dueDate).includes(v.dueDate)) {
+    return { error: "Ese gasto no tiene un pago en esa fecha" };
+  }
+
+  // El driver HTTP de Neon no tiene transacciones interactivas: si el pago ya existía, se borra el gasto recién creado.
+  const [tx] = await db
+    .insert(transactions)
+    .values({
+      occurredAt: occurredAtForDay(v.date),
+      localDate: v.date,
+      amountMinor: v.amount,
+      currency: "CRC",
+      method: v.method,
+      categoryId: planned.categoryId,
+      note: planned.name,
+      source: "manual",
+      status: "confirmed",
+    })
+    .returning({ id: transactions.id });
+  const inserted = await db
+    .insert(plannedPayments)
+    .values({ plannedExpenseId: planned.id, dueDate: v.dueDate, transactionId: tx!.id })
+    .onConflictDoNothing()
+    .returning({ id: plannedPayments.id });
+  if (inserted.length === 0) {
+    await db.delete(transactions).where(eq(transactions.id, tx!.id));
+    return { error: "Ese pago ya estaba marcado" };
+  }
+
+  refresh();
+  revalidatePath("/cierre");
+  return { ok: true, savedAt: Date.now() };
+}
+
+/** Desmarca un pago: borra el gasto real (y con él el pago). No se permite si su día está cerrado. */
+export async function unmarkPlannedPaid(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireSession();
+  const parsed = plannedOccurrenceSchema.safeParse({
+    plannedId: formData.get("plannedId"),
+    dueDate: formData.get("dueDate"),
+  });
+  if (!parsed.success) return { error: firstError(parsed.error) };
+  const v = parsed.data;
+
+  const [row] = await db
+    .select({ txId: transactions.id, localDate: transactions.localDate })
+    .from(plannedPayments)
+    .innerJoin(transactions, eq(transactions.id, plannedPayments.transactionId))
+    .where(and(eq(plannedPayments.plannedExpenseId, v.plannedId), eq(plannedPayments.dueDate, v.dueDate)))
+    .limit(1);
+  if (!row) return { ok: true, savedAt: Date.now() };
+  if (await getDailyClose(row.localDate)) return { error: "El día del pago está cerrado. Reabrilo en el cierre." };
+
+  await db.delete(transactions).where(eq(transactions.id, row.txId));
+  refresh();
+  revalidatePath("/cierre");
   return { ok: true, savedAt: Date.now() };
 }
 

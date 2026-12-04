@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { fxRates, transactions } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
-import { crDayBounds, todayCR } from "@/lib/periods";
+import { occurredAtForDay, todayCR } from "@/lib/periods";
 import { firstError, newExpenseSchema } from "@/lib/validation";
 
 export type ExpenseState = { ok?: boolean; error?: string; savedAt?: number };
@@ -27,8 +27,7 @@ export async function createExpense(_prev: ExpenseState, formData: FormData): Pr
 
   const today = todayCR();
   const localDate = v.date ?? today;
-  // Si es otro día, se fecha al mediodía CR de ese día.
-  const occurredAt = localDate === today ? new Date() : new Date(crDayBounds(localDate).start.getTime() + 12 * 3600e3);
+  const occurredAt = occurredAtForDay(localDate);
 
   await db.insert(transactions).values({
     occurredAt,
