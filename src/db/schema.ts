@@ -52,6 +52,8 @@ export const transactions = pgTable(
     note: text("note"),
     source: sourceEnum("source").notNull().default("manual"),
     status: statusEnum("status").notNull().default("confirmed"),
+    /** false = compra con una tarjeta ajena: se muestra pero no suma en totales ni presupuesto. */
+    countsAsOwn: boolean("counts_as_own").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("transactions_local_date_idx").on(t.localDate)],
@@ -101,6 +103,27 @@ export const plannedExpenses = pgTable("planned_expenses", {
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Pago hecho de una repetición de un gasto planeado: une la fecha que tocaba (`due_date`)
+ * con el movimiento real que se registró. Borrar el movimiento borra el pago.
+ */
+export const plannedPayments = pgTable(
+  "planned_payments",
+  {
+    id: serial("id").primaryKey(),
+    plannedExpenseId: integer("planned_expense_id")
+      .notNull()
+      .references(() => plannedExpenses.id),
+    dueDate: date("due_date", { mode: "string" }).notNull(),
+    transactionId: uuid("transaction_id")
+      .notNull()
+      .unique()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("planned_payments_occurrence_idx").on(t.plannedExpenseId, t.dueDate)],
+);
 
 export const dailyCloses = pgTable("daily_closes", {
   date: date("date", { mode: "string" }).primaryKey(),

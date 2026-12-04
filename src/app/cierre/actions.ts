@@ -7,7 +7,7 @@ import { db } from "@/db";
 import { dailyCloses, transactions } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
 import { getDailyClose } from "@/lib/data";
-import { categorizeSchema, closeDaySchema, dayField, firstError, updateTransactionSchema } from "@/lib/validation";
+import { categorizeSchema, closeDaySchema, dayField, firstError, readCountsAsOwn, updateTransactionSchema } from "@/lib/validation";
 
 function refresh() {
   revalidatePath("/cierre");
@@ -36,6 +36,7 @@ export async function updateTransaction(_prev: EditState, formData: FormData): P
     method: formData.get("method"),
     categoryId: formData.get("categoryId") || undefined,
     note: formData.get("note") || undefined,
+    countsAsOwn: readCountsAsOwn(formData),
   });
   if (!parsed.success) return { error: firstError(parsed.error) };
   const v = parsed.data;
@@ -50,6 +51,7 @@ export async function updateTransaction(_prev: EditState, formData: FormData): P
       method: v.method,
       categoryId: v.categoryId,
       note: v.note,
+      countsAsOwn: v.countsAsOwn,
       // Con categoría queda revisado; sin categoría vuelve a pendiente.
       status: v.categoryId ? "confirmed" : "pending",
     })
@@ -60,14 +62,20 @@ export async function updateTransaction(_prev: EditState, formData: FormData): P
 
 export async function categorize(formData: FormData) {
   await requireSession();
-  const parsed = categorizeSchema.safeParse({ id: formData.get("id"), categoryId: formData.get("categoryId") });
+  const parsed = categorizeSchema.safeParse({
+    id: formData.get("id"),
+    categoryId: formData.get("categoryId"),
+    note: formData.get("note") || undefined,
+    countsAsOwn: readCountsAsOwn(formData),
+  });
   // Un dato inválido no debe tumbar la página: se ignora y el movimiento sigue pendiente.
   if (!parsed.success) return;
   const v = parsed.data;
   if ("error" in (await editableDay(v.id))) return;
   await db
     .update(transactions)
-    .set({ categoryId: v.categoryId, status: "confirmed" })
+    // La nota solo se escribe si vino una: categorizar con un chip no borra la existente.
+    .set({ categoryId: v.categoryId, status: "confirmed", countsAsOwn: v.countsAsOwn, ...(v.note ? { note: v.note } : {}) })
     .where(eq(transactions.id, v.id));
   refresh();
 }

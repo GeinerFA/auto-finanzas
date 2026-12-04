@@ -45,6 +45,7 @@ El dueño usa **Windows (PC), macOS (MacBook Air 2015, Monterey) e iOS (iPhone)*
   - semanal → `monto / 7` por día del rango.
   - diario → monto por día (`weekdays_only` = solo L–V).
 - El presupuesto de cada categoría en la quincena es el de `budgets` si existe (ajuste manual); si no, la suma de los gastos planeados de esa categoría en esa quincena.
+- **Marcar pagos hechos**: cada gasto planeado muestra un check por fecha de pago del mes (`paymentDueDates`; los diarios no se marcan). Marcarlo abre un diálogo (monto, método, fecha ≤ hoy) y **crea el gasto real** (categoría del plan, nota = nombre) enlazado en `planned_payments` (único por gasto + `due_date`). Desmarcarlo borra ese gasto (no si su día está cerrado); borrar el gasto en el cierre también borra el pago (`ON DELETE CASCADE`). `/plan` muestra **Pagado** (monto real) y **Falta** (lo planeado de las fechas sin marcar). Si el pago fue con Apple Pay, el Atajo ya lo registró: marcarlo lo contaría doble.
 - En `/plan`: Ingreso − Planeado = **Libre** (o Faltante en rojo). Borrar un gasto planeado lo desactiva (`active=false`), no lo elimina.
 
 ### Métodos de pago
@@ -60,6 +61,7 @@ El dueño usa **Windows (PC), macOS (MacBook Air 2015, Monterey) e iOS (iPhone)*
 - `/cierre` muestra el día agrupado por método de pago, permite categorizar pendientes de Apple Pay, agregar lo que falte (efectivo/SINPE) y marcar el día como cerrado (`daily_closes`). Opcional: ingresar el efectivo contado en billetera para ver diferencia.
 - Mientras el día está abierto, cada movimiento se edita en línea (monto, método, categoría, nota) o se borra (`updateTransaction` / `deleteTransaction` en `src/app/cierre/actions.ts`). La moneda y el `fx_rate` se conservan. Sin categoría → vuelve a `pending`. El servidor rechaza editar, categorizar o borrar movimientos de un día cerrado: hay que reabrirlo.
 - `/cierre/dias?m=YYYY-MM`: calendario del mes con el estado de cada día (cerrado / sin cerrar / sin movimientos) y total. Un día "sin cerrar" = día anterior a hoy con movimientos y sin `daily_closes` (`getUnclosedDays`). Se puede cerrar cualquier día pasado desde `/cierre?d=YYYY-MM-DD`; "Editar día" lo reabre. El cierre y el Inicio avisan de días pendientes y sugieren el más antiguo primero (para que el efectivo esperado cuadre en orden).
+- Al categorizar como **Otros** se abre un diálogo centrado: nota opcional y el check "Cuenta para mis finanzas". Desmarcado (`counts_as_own=false`, ej. compra con una tarjeta ajena) el movimiento se sigue mostrando, con la etiqueta "No cuenta en tus gastos", pero no suma en el Inicio, el presupuesto, los totales del cierre ni la notificación (`ownCRC`). El efectivo esperado sí lo cuenta, porque ese efectivo salió de la billetera. El check también está en el editor de cada movimiento.
 - Si el día ya está cerrado, el cron no notifica.
 
 ### Push en cada plataforma

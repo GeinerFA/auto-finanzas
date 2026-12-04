@@ -8,6 +8,7 @@ import {
   fxRates,
   monthlyIncomes,
   plannedExpenses,
+  plannedPayments,
   transactions,
   type Transaction,
 } from "@/db/schema";
@@ -37,6 +38,34 @@ export function txCRC(tx: Pick<Transaction, "amountMinor" | "currency" | "fxRate
   if (tx.currency === "CRC") return tx.amountMinor;
   const rate = tx.fxRate ?? fallbackRate;
   return rate ? toCRCMinor(tx.amountMinor, "USD", rate) : 0;
+}
+
+/** Monto en céntimos CRC que suma a las finanzas propias: 0 si fue con una tarjeta ajena. */
+export function ownCRC(
+  tx: Pick<Transaction, "amountMinor" | "currency" | "fxRate" | "countsAsOwn">,
+  fallbackRate: string | null,
+) {
+  return tx.countsAsOwn ? txCRC(tx, fallbackRate) : 0;
+}
+
+/** Pagos hechos de gastos planeados con `due_date` en [start, end], con el monto real (CRC) del movimiento. */
+export async function getPlannedPayments(start: string, end: string) {
+  const rows = await db
+    .select({
+      plannedExpenseId: plannedPayments.plannedExpenseId,
+      dueDate: plannedPayments.dueDate,
+      tx: transactions,
+    })
+    .from(plannedPayments)
+    .innerJoin(transactions, eq(transactions.id, plannedPayments.transactionId))
+    .where(and(gte(plannedPayments.dueDate, start), lte(plannedPayments.dueDate, end)));
+  const rate = await latestFxRate();
+  return rows.map((r) => ({
+    plannedExpenseId: r.plannedExpenseId,
+    dueDate: r.dueDate,
+    paidOn: r.tx.localDate,
+    amountMinor: ownCRC(r.tx, rate),
+  }));
 }
 
 export async function getDailyClose(day: string) {
@@ -117,7 +146,7 @@ export async function getDaySummaries(start: string, end: string): Promise<Map<s
   };
   for (const t of txs) {
     const s = get(t.localDate);
-    s.totalMinor += txCRC(t, rate);
+    s.totalMinor += ownCRC(t, rate);
     s.count++;
     if (t.status === "pending") s.pending++;
   }

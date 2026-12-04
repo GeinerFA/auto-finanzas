@@ -13,7 +13,7 @@ import {
   getUnclosedDays,
   latestFxRate,
   quincenaBudget,
-  txCRC,
+  ownCRC,
 } from "@/lib/data";
 import { formatCRC, formatMoney, METHOD_LABELS } from "@/lib/money";
 import { daysBetweenInclusive, parseYmd, quincenaOf, todayCR } from "@/lib/periods";
@@ -36,10 +36,10 @@ export default async function Dashboard() {
   ]);
 
   const spentByCat = new Map<number | null, number>();
-  for (const t of txs) spentByCat.set(t.categoryId, (spentByCat.get(t.categoryId) ?? 0) + txCRC(t, rate));
-  const spent = txs.reduce((s, t) => s + txCRC(t, rate), 0);
+  for (const t of txs) spentByCat.set(t.categoryId, (spentByCat.get(t.categoryId) ?? 0) + ownCRC(t, rate));
+  const spent = txs.reduce((s, t) => s + ownCRC(t, rate), 0);
   const totalBudget = [...budget.values()].reduce((s, b) => s + b.amountMinor, 0);
-  const todayTotal = txs.filter((t) => t.localDate === today).reduce((s, t) => s + txCRC(t, rate), 0);
+  const todayTotal = txs.filter((t) => t.localDate === today).reduce((s, t) => s + ownCRC(t, rate), 0);
   const pending = txs.filter((t) => t.status === "pending").length;
   const daysLeft = daysBetweenInclusive(today, q.end);
   const remaining = totalBudget - spent;

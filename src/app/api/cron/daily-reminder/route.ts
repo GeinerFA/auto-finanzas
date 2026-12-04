@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDailyClose, getTransactionsInRange, latestFxRate, txCRC } from "@/lib/data";
+import { getDailyClose, getTransactionsInRange, latestFxRate, ownCRC } from "@/lib/data";
 import { formatCRC } from "@/lib/money";
 import { todayCR } from "@/lib/periods";
 import { sendToAll } from "@/lib/push";
@@ -17,7 +17,7 @@ export async function GET(req: Request) {
   if (await getDailyClose(today)) return NextResponse.json({ skipped: "día ya cerrado" });
 
   const [txs, rate] = await Promise.all([getTransactionsInRange(today, today), latestFxRate()]);
-  const total = txs.reduce((s, t) => s + txCRC(t, rate), 0);
+  const total = txs.reduce((s, t) => s + ownCRC(t, rate), 0);
   const pending = txs.filter((t) => t.status === "pending").length;
 
   const summary = `${formatCRC(total)} en ${txs.length} ${txs.length === 1 ? "movimiento" : "movimientos"}`;

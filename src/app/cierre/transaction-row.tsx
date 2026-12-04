@@ -17,7 +17,9 @@ export type RowTx = {
   method: PaymentMethod;
   categoryId: number | null;
   merchant: string | null;
+  cardName: string | null;
   note: string | null;
+  countsAsOwn: boolean;
 };
 
 /** Céntimos → texto editable: 1250000 → "12500", 2599 → "25.99". */
@@ -55,6 +57,11 @@ export function TransactionRow({
             {cat ? cat.name : "Pendiente"}
             {tx.merchant ? ` · ${tx.merchant}` : ""}
           </p>
+          {!tx.countsAsOwn && (
+            <span className="mt-0.5 inline-block rounded-full bg-line/60 px-2 py-0.5 text-xs font-medium text-muted">
+              No cuenta en tus gastos
+            </span>
+          )}
           {tx.note && <p className="truncate text-xs text-muted">{tx.note}</p>}
         </div>
         <div className="flex items-center gap-1">
@@ -85,6 +92,13 @@ export function TransactionRow({
               <div className="mt-2 space-y-3 rounded-xl border border-line bg-bg/60 p-3">
                 <form id={formId} action={action} className="space-y-3">
                   <input type="hidden" name="id" value={tx.id} />
+
+                  {tx.cardName && (
+                    <p className="flex items-center gap-1.5 text-sm text-muted">
+                      <span className="label mb-0">Tarjeta</span>
+                      <span className="truncate font-medium text-ink">{tx.cardName}</span>
+                    </p>
+                  )}
 
                   <label className="block">
                     <span className="label">Monto</span>
@@ -138,7 +152,22 @@ export function TransactionRow({
                     </label>
                   </div>
 
-                  {state.error && <p className="animate-fade-up text-sm text-bad">{state.error}</p>}
+                  <label className="flex items-start gap-3">
+                    <input type="hidden" name="countsAsOwnSent" value="1" />
+                    <input
+                      type="checkbox"
+                      name="countsAsOwn"
+                      value="1"
+                      defaultChecked={tx.countsAsOwn}
+                      className="mt-0.5 size-5 shrink-0 accent-(--color-brand)"
+                    />
+                    <span className="text-sm">
+                      <span className="block font-medium">Cuenta para mis finanzas</span>
+                      <span className="text-muted">Desmarcalo si fue con una tarjeta que no es tuya.</span>
+                    </span>
+                  </label>
+
+                  {state.error &&<p className="animate-fade-up text-sm text-bad">{state.error}</p>}
                 </form>
 
                 <div className="flex gap-2">

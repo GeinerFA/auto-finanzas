@@ -5,10 +5,11 @@ import { Icon } from "@/components/icons";
 import { SubmitButton } from "@/components/submit-button";
 import { db } from "@/db";
 import { dailyCloses, transactions, type PaymentMethod } from "@/db/schema";
-import { getCategories, getDailyClose, getTransactionsInRange, getUnclosedDays, latestFxRate, txCRC } from "@/lib/data";
+import { getCategories, getDailyClose, getTransactionsInRange, getUnclosedDays, latestFxRate, ownCRC, txCRC } from "@/lib/data";
 import { formatCRC, formatMoney, METHOD_LABELS } from "@/lib/money";
 import { addDays, formatDayLong, formatTimeCR, isYmd, monthKey, todayCR } from "@/lib/periods";
-import { categorize, closeDay, reopenDay } from "./actions";
+import { closeDay, reopenDay } from "./actions";
+import { CategorizeChips } from "./categorize-chips";
 import { TransactionRow } from "./transaction-row";
 
 export const dynamic = "force-dynamic";
@@ -53,10 +54,10 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
   const categoryOptions = categories.map((c) => ({ id: c.id, name: c.name }));
 
   const pending = txs.filter((t) => t.status === "pending");
-  const total = txs.reduce((s, t) => s + txCRC(t, rate), 0);
+  const total = txs.reduce((s, t) => s + ownCRC(t, rate), 0);
   const groups = METHOD_ORDER.map((m) => {
     const items = txs.filter((t) => t.method === m);
-    return { method: m, items, total: items.reduce((s, t) => s + txCRC(t, rate), 0) };
+    return { method: m, items, total: items.reduce((s, t) => s + ownCRC(t, rate), 0) };
   }).filter((g) => g.items.length > 0 || g.method === "efectivo" || g.method === "sinpe" || g.method === "apple_pay");
 
   const cashCounted = close?.cashCountedMinor ?? null;
@@ -145,16 +146,7 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
                 </div>
                 <p className="font-semibold whitespace-nowrap">{formatMoney(t.amountMinor, t.currency)}</p>
               </div>
-              {/* Un formulario por chip: la categoría viaja en un input oculto, sin depender del botón que envía. */}
-              <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-                {categories.map((c) => (
-                  <form key={c.id} action={categorize} className="shrink-0">
-                    <input type="hidden" name="id" value={t.id} />
-                    <input type="hidden" name="categoryId" value={c.id} />
-                    <SubmitButton className="chip shrink-0">{c.name}</SubmitButton>
-                  </form>
-                ))}
-              </div>
+              <CategorizeChips txId={t.id} categories={categoryOptions} />
             </div>
           ))}
         </section>
@@ -182,7 +174,9 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
                     method: t.method,
                     categoryId: t.categoryId,
                     merchant: t.merchant,
+                    cardName: t.cardName,
                     note: t.note,
+                    countsAsOwn: t.countsAsOwn,
                   }}
                   categories={categoryOptions}
                   editable={!close}

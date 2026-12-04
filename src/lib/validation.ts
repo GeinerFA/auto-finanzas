@@ -77,12 +77,38 @@ export const updateTransactionSchema = z.object({
     .transform((s) => (s ? Number(s) : null))
     .pipe(z.number().int().positive().nullable()),
   note: optionalText(200),
+  countsAsOwn: z.boolean(),
+});
+
+/** Marcar como hecha una repetición de un gasto planeado: crea el gasto real. */
+export const plannedPaymentSchema = z.object({
+  plannedId: z.coerce.number().int().positive(),
+  dueDate: dayField,
+  amount: amountField,
+  method: methodField,
+  date: dayField,
+});
+
+export const plannedOccurrenceSchema = z.object({
+  plannedId: z.coerce.number().int().positive(),
+  dueDate: dayField,
 });
 
 export const categorizeSchema = z.object({
   id: z.uuid(),
   categoryId: categoryIdField,
+  note: optionalText(200),
+  countsAsOwn: z.boolean(),
 });
+
+/**
+ * Lee el check "Cuenta para mis finanzas". Un checkbox sin marcar no se envía, así que el
+ * formulario que lo muestra manda también `countsAsOwnSent`; si no viene, el movimiento cuenta.
+ */
+export function readCountsAsOwn(formData: FormData): boolean {
+  if (!formData.has("countsAsOwnSent")) return true;
+  return formData.get("countsAsOwn") === "1";
+}
 
 export const closeDaySchema = z.object({
   date: dayField,
