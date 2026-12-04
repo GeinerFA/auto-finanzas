@@ -94,6 +94,9 @@ export const plannedOccurrenceSchema = z.object({
   dueDate: dayField,
 });
 
+/** Usar un movimiento existente (ej. de Apple Pay) como pago de un gasto planeado. */
+export const linkPlannedSchema = plannedOccurrenceSchema.extend({ id: z.uuid() });
+
 export const categorizeSchema = z.object({
   id: z.uuid(),
   categoryId: categoryIdField,

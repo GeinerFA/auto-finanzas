@@ -1,17 +1,27 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { dailyCloses, transactions } from "@/db/schema";
+import { dailyCloses, plannedExpenses, plannedPayments, transactions } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
 import { getDailyClose } from "@/lib/data";
-import { categorizeSchema, closeDaySchema, dayField, firstError, readCountsAsOwn, updateTransactionSchema } from "@/lib/validation";
+import { paymentDueDates } from "@/lib/plan";
+import {
+  categorizeSchema,
+  closeDaySchema,
+  dayField,
+  firstError,
+  linkPlannedSchema,
+  readCountsAsOwn,
+  updateTransactionSchema,
+} from "@/lib/validation";
 
 function refresh() {
   revalidatePath("/cierre");
   revalidatePath("/");
+  revalidatePath("/plan");
 }
 
 /** Devuelve el día del movimiento si existe y su día sigue abierto; si no, un mensaje de error. */
@@ -78,6 +88,68 @@ export async function categorize(formData: FormData) {
     .set({ categoryId: v.categoryId, status: "confirmed", countsAsOwn: v.countsAsOwn, ...(v.note ? { note: v.note } : {}) })
     .where(eq(transactions.id, v.id));
   refresh();
+}
+
+/**
+ * Usa un movimiento existente (ej. de Apple Pay) como pago de una fecha de un gasto planeado, para no
+ * registrarlo dos veces: toma la categoría del plan y queda revisado. Si esa fecha ya estaba marcada con
+ * otro movimiento, ese otro se borra y este lo reemplaza.
+ */
+export async function linkToPlanned(_prev: EditState, formData: FormData): Promise<EditState> {
+  await requireSession();
+  const parsed = linkPlannedSchema.safeParse({
+    id: formData.get("id"),
+    plannedId: formData.get("plannedId"),
+    dueDate: formData.get("dueDate"),
+  });
+  if (!parsed.success) return { error: firstError(parsed.error) };
+  const v = parsed.data;
+
+  const check = await editableDay(v.id);
+  if ("error" in check) return { error: check.error };
+
+  const [planned] = await db.select().from(plannedExpenses).where(eq(plannedExpenses.id, v.plannedId)).limit(1);
+  if (!planned || !planned.active) return { error: "El gasto planeado ya no existe" };
+  if (!paymentDueDates(planned, v.dueDate, v.dueDate).includes(v.dueDate)) {
+    return { error: "Ese gasto no tiene un pago en esa fecha" };
+  }
+
+  const [alreadyLinked] = await db
+    .select({ id: plannedPayments.id })
+    .from(plannedPayments)
+    .where(eq(plannedPayments.transactionId, v.id))
+    .limit(1);
+  if (alreadyLinked) return { error: "Este movimiento ya es el pago de otro gasto planeado" };
+
+  const [previous] = await db
+    .select({ txId: transactions.id, localDate: transactions.localDate, source: transactions.source })
+    .from(plannedPayments)
+    .innerJoin(transactions, eq(transactions.id, plannedPayments.transactionId))
+    .where(and(eq(plannedPayments.plannedExpenseId, planned.id), eq(plannedPayments.dueDate, v.dueDate)))
+    .limit(1);
+  if (previous) {
+    // Solo se reemplaza un pago registrado a mano; uno que vino del Atajo es un cobro real que no se borra.
+    if (previous.source !== "manual") return { error: "Ese pago ya está cubierto por otro movimiento de Apple Pay" };
+    if (await getDailyClose(previous.localDate)) {
+      return { error: "El pago ya marcado está en un día cerrado. Reabrilo para reemplazarlo." };
+    }
+    // Borrar el movimiento anterior borra también su pago (ON DELETE CASCADE).
+    await db.delete(transactions).where(eq(transactions.id, previous.txId));
+  }
+
+  const inserted = await db
+    .insert(plannedPayments)
+    .values({ plannedExpenseId: planned.id, dueDate: v.dueDate, transactionId: v.id })
+    .onConflictDoNothing()
+    .returning({ id: plannedPayments.id });
+  if (inserted.length === 0) return { error: "Ese pago ya estaba marcado" };
+
+  await db
+    .update(transactions)
+    .set({ categoryId: planned.categoryId, status: "confirmed", countsAsOwn: true })
+    .where(eq(transactions.id, v.id));
+  refresh();
+  return { ok: true, savedAt: Date.now() };
 }
 
 export async function deleteTransaction(formData: FormData) {

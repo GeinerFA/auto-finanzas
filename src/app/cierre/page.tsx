@@ -5,11 +5,22 @@ import { Icon } from "@/components/icons";
 import { SubmitButton } from "@/components/submit-button";
 import { db } from "@/db";
 import { dailyCloses, transactions, type PaymentMethod } from "@/db/schema";
-import { getCategories, getDailyClose, getTransactionsInRange, getUnclosedDays, latestFxRate, ownCRC, txCRC } from "@/lib/data";
+import {
+  getActivePlanned,
+  getCategories,
+  getDailyClose,
+  getPlannedPayments,
+  getTransactionsInRange,
+  getUnclosedDays,
+  latestFxRate,
+  ownCRC,
+  txCRC,
+} from "@/lib/data";
 import { formatCRC, formatMoney, METHOD_LABELS } from "@/lib/money";
-import { addDays, formatDayLong, formatTimeCR, isYmd, monthKey, todayCR } from "@/lib/periods";
+import { addDays, daysInMonth, formatDayLong, formatTimeCR, isYmd, monthKey, parseYmd, todayCR, ymd } from "@/lib/periods";
+import { paymentDueDates } from "@/lib/plan";
 import { closeDay, reopenDay } from "./actions";
-import { CategorizeChips } from "./categorize-chips";
+import { CategorizeChips, type PlannedOption } from "./categorize-chips";
 import { TransactionRow } from "./transaction-row";
 
 export const dynamic = "force-dynamic";
@@ -40,13 +51,34 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
   const today = todayCR();
   const day = d && isYmd(d) && d <= today ? d : today;
 
-  const [txs, categories, close, rate, unclosed] = await Promise.all([
+  const { year, month } = parseYmd(day);
+  const monthStart = ymd(year, month, 1);
+  const monthEnd = ymd(year, month, daysInMonth(year, month));
+
+  const [txs, categories, close, rate, unclosed, planned, payments] = await Promise.all([
     getTransactionsInRange(day, day),
     getCategories(),
     getDailyClose(day),
     latestFxRate(),
     getUnclosedDays(today),
+    getActivePlanned(),
+    getPlannedPayments(monthStart, monthEnd),
   ]);
+
+  // Pagos planeados del mes del día, para usar un movimiento (ej. de Apple Pay) como uno de ellos.
+  const paidByKey = new Map(payments.map((p) => [`${p.plannedExpenseId}|${p.dueDate}`, p]));
+  const plannedOptions: PlannedOption[] = planned
+    .flatMap((p) =>
+      paymentDueDates(p, monthStart, monthEnd).map((dueDate) => ({
+        plannedId: p.id,
+        name: p.name,
+        dueDate,
+        amountMinor: p.amountMinor,
+        paidAmountMinor: paidByKey.get(`${p.id}|${dueDate}`)?.amountMinor ?? null,
+      })),
+    )
+    // Primero lo que falta pagar, por fecha.
+    .sort((a, b) => Number(a.paidAmountMinor !== null) - Number(b.paidAmountMinor !== null) || a.dueDate.localeCompare(b.dueDate));
   // Otros días pendientes; se sugiere el más antiguo primero (así el efectivo esperado cuadra en orden).
   const otherUnclosed = unclosed.filter((u) => u !== day);
   const nextUnclosed = otherUnclosed.at(-1);
@@ -146,7 +178,12 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
                 </div>
                 <p className="font-semibold whitespace-nowrap">{formatMoney(t.amountMinor, t.currency)}</p>
               </div>
-              <CategorizeChips txId={t.id} categories={categoryOptions} />
+              <CategorizeChips
+                txId={t.id}
+                amountMinor={txCRC(t, rate)}
+                categories={categoryOptions}
+                planned={plannedOptions}
+              />
             </div>
           ))}
         </section>
