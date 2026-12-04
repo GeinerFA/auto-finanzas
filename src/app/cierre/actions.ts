@@ -60,7 +60,10 @@ export async function updateTransaction(_prev: EditState, formData: FormData): P
 
 export async function categorize(formData: FormData) {
   await requireSession();
-  const v = categorizeSchema.parse({ id: formData.get("id"), categoryId: formData.get("categoryId") });
+  const parsed = categorizeSchema.safeParse({ id: formData.get("id"), categoryId: formData.get("categoryId") });
+  // Un dato inválido no debe tumbar la página: se ignora y el movimiento sigue pendiente.
+  if (!parsed.success) return;
+  const v = parsed.data;
   if ("error" in (await editableDay(v.id))) return;
   await db
     .update(transactions)

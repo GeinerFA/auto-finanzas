@@ -145,14 +145,16 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
                 </div>
                 <p className="font-semibold whitespace-nowrap">{formatMoney(t.amountMinor, t.currency)}</p>
               </div>
-              <form action={categorize} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-                <input type="hidden" name="id" value={t.id} />
+              {/* Un formulario por chip: la categoría viaja en un input oculto, sin depender del botón que envía. */}
+              <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
                 {categories.map((c) => (
-                  <SubmitButton key={c.id} name="categoryId" value={c.id} className="chip shrink-0">
-                    {c.name}
-                  </SubmitButton>
+                  <form key={c.id} action={categorize} className="shrink-0">
+                    <input type="hidden" name="id" value={t.id} />
+                    <input type="hidden" name="categoryId" value={c.id} />
+                    <SubmitButton className="chip shrink-0">{c.name}</SubmitButton>
+                  </form>
                 ))}
-              </form>
+              </div>
             </div>
           ))}
         </section>
