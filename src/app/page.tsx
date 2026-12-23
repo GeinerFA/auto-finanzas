@@ -39,7 +39,7 @@ async function monthBudget(year: number, month: number) {
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
   const { v } = await searchParams;
-  const view: View = v === "mes" ? "mes" : "quincena";
+  const view: View = v === "quincena" ? "quincena" : "mes";
   const today = todayCR();
   const q = quincenaOf(today);
   // Período que se muestra: la quincena actual o el mes completo.
@@ -101,8 +101,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <nav aria-label="Período" className="flex rounded-xl border border-line bg-card p-1 text-sm font-medium">
         {(
           [
-            ["quincena", "Quincena", "/"],
-            ["mes", "Mes", "/?v=mes"],
+            ["mes", "Mes", "/"],
+            ["quincena", "Quincena", "/?v=quincena"],
           ] as const
         ).map(([key, label, href]) => (
           <Link

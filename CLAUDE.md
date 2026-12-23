@@ -50,7 +50,7 @@ El dueño usa **Windows (PC), macOS (MacBook Air 2015, Monterey) e iOS (iPhone)*
 - En `/plan`: Ingreso − Planeado = **Libre** (o Faltante en rojo). Borrar un gasto planeado lo desactiva (`active=false`), no lo elimina. El lápiz de cada gasto planeado cambia su monto (`updatePlannedAmount`): aplica a todos los meses, también a los pasados; los pagos ya marcados conservan su monto real.
 
 ### Inicio (`/`)
-- Selector **Quincena / Mes** (`/?v=mes`; por defecto la quincena actual). En Mes, el gasto es el de todo el mes y el presupuesto es la suma por categoría de las dos quincenas (`quincenaBudget` de Q1 + Q2, así respeta ajustes manuales y arrastre). El "≈ por día" se calcula hasta el fin del período elegido.
+- Selector **Mes / Quincena** (por defecto el mes; `/?v=quincena` muestra la quincena actual). En Mes, el gasto es el de todo el mes y el presupuesto es la suma por categoría de las dos quincenas (`quincenaBudget` de Q1 + Q2, así respeta ajustes manuales y arrastre). El "≈ por día" se calcula hasta el fin del período elegido.
 
 ### Métodos de pago
 `apple_pay` | `efectivo` | `sinpe` | `tarjeta` (otra tarjeta sin Apple Pay) | `transferencia`.
