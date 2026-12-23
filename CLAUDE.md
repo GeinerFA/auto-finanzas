@@ -49,6 +49,9 @@ El dueño usa **Windows (PC), macOS (MacBook Air 2015, Monterey) e iOS (iPhone)*
 - **Arrastre entre fechas del mes** (`scheduleDues`): lo que un pago quedó corto (o se pasó) se suma (o resta) a la siguiente fecha del mismo mes; nunca baja de 0 y una fecha sin pagar no arrastra. Ej.: Gasolina ₡15 000 por quincena, pagado ₡10 000 el 1 → el 16 espera ₡20 000. Ese monto esperado se usa en el "Falta" de `/plan`, el monto por defecto al marcar, la lista "Gasto planeado" del cierre y el presupuesto por quincena (`quincenaBudget`: una fecha pagada aporta lo pagado; una sin pagar, lo esperado). No pasa de un mes al siguiente.
 - En `/plan`: Ingreso − Planeado = **Libre** (o Faltante en rojo). Borrar un gasto planeado lo desactiva (`active=false`), no lo elimina. El lápiz de cada gasto planeado cambia su monto (`updatePlannedAmount`): aplica a todos los meses, también a los pasados; los pagos ya marcados conservan su monto real.
 
+### Inicio (`/`)
+- Selector **Quincena / Mes** (`/?v=mes`; por defecto la quincena actual). En Mes, el gasto es el de todo el mes y el presupuesto es la suma por categoría de las dos quincenas (`quincenaBudget` de Q1 + Q2, así respeta ajustes manuales y arrastre). El "≈ por día" se calcula hasta el fin del período elegido.
+
 ### Métodos de pago
 `apple_pay` | `efectivo` | `sinpe` | `tarjeta` (otra tarjeta sin Apple Pay) | `transferencia`.
 

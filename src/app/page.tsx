@@ -16,19 +16,42 @@ import {
   ownCRC,
 } from "@/lib/data";
 import { formatCRC, formatMoney, METHOD_LABELS } from "@/lib/money";
-import { daysBetweenInclusive, parseYmd, quincenaOf, todayCR } from "@/lib/periods";
+import { daysBetweenInclusive, formatMonth, makeQuincena, monthKey, parseYmd, quincenaOf, todayCR } from "@/lib/periods";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { logout } from "./login/actions";
 
 export const dynamic = "force-dynamic";
 
-export default async function Dashboard() {
+type View = "quincena" | "mes";
+
+/** Presupuesto del mes = suma por categoría de las dos quincenas (respeta ajustes manuales y arrastre). */
+async function monthBudget(year: number, month: number) {
+  const [q1, q2] = await Promise.all([
+    quincenaBudget(makeQuincena(year, month, 1)),
+    quincenaBudget(makeQuincena(year, month, 2)),
+  ]);
+  const out = new Map<number, { amountMinor: number }>();
+  for (const m of [q1, q2]) {
+    for (const [cat, b] of m) out.set(cat, { amountMinor: (out.get(cat)?.amountMinor ?? 0) + b.amountMinor });
+  }
+  return out;
+}
+
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
+  const { v } = await searchParams;
+  const view: View = v === "mes" ? "mes" : "quincena";
   const today = todayCR();
   const q = quincenaOf(today);
+  // Período que se muestra: la quincena actual o el mes completo.
+  const period =
+    view === "mes"
+      ? { start: makeQuincena(q.year, q.month, 1).start, end: makeQuincena(q.year, q.month, 2).end }
+      : { start: q.start, end: q.end };
+  const periodLabel = view === "mes" ? formatMonth(monthKey(today)) : `Quincena ${q.label}`;
   const [txs, categories, budget, rate, close, jar, unclosed] = await Promise.all([
-    getTransactionsInRange(q.start, q.end),
+    getTransactionsInRange(period.start, period.end),
     getCategories(),
-    quincenaBudget(q),
+    view === "mes" ? monthBudget(q.year, q.month) : quincenaBudget(q),
     latestFxRate(),
     getDailyClose(today),
     cookies(),
@@ -41,7 +64,7 @@ export default async function Dashboard() {
   const totalBudget = [...budget.values()].reduce((s, b) => s + b.amountMinor, 0);
   const todayTotal = txs.filter((t) => t.localDate === today).reduce((s, t) => s + ownCRC(t, rate), 0);
   const pending = txs.filter((t) => t.status === "pending").length;
-  const daysLeft = daysBetweenInclusive(today, q.end);
+  const daysLeft = daysBetweenInclusive(today, period.end);
   const remaining = totalBudget - spent;
 
   const rows = categories
@@ -61,7 +84,7 @@ export default async function Dashboard() {
         <div className="flex min-w-0 items-center gap-3">
           <Image src="/logo.svg" alt="" width={40} height={40} priority unoptimized className="size-10 shrink-0 rounded-xl" />
           <div className="min-w-0">
-            <p className="truncate text-sm text-muted">Quincena {q.label}</p>
+            <p className="truncate text-sm text-muted first-letter:uppercase">{periodLabel}</p>
             <h1 className="text-xl font-bold">Auto Finanzas</h1>
           </div>
         </div>
@@ -74,6 +97,26 @@ export default async function Dashboard() {
           </form>
         </div>
       </header>
+
+      <nav aria-label="Período" className="flex rounded-xl border border-line bg-card p-1 text-sm font-medium">
+        {(
+          [
+            ["quincena", "Quincena", "/"],
+            ["mes", "Mes", "/?v=mes"],
+          ] as const
+        ).map(([key, label, href]) => (
+          <Link
+            key={key}
+            href={href}
+            aria-current={view === key ? "page" : undefined}
+            className={`flex-1 rounded-lg py-1.5 text-center transition-colors ${
+              view === key ? "bg-brand/15 text-brand" : "text-muted hover:text-ink"
+            }`}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
 
       <section className="card space-y-3">
         <div className="flex items-end justify-between gap-3">
@@ -161,7 +204,7 @@ export default async function Dashboard() {
               </summary>
               <div className="pb-3 pl-5">
                 {r.txs.length === 0 ? (
-                  <p className="text-xs text-muted">Sin movimientos esta quincena.</p>
+                  <p className="text-xs text-muted">Sin movimientos {view === "mes" ? "este mes" : "esta quincena"}.</p>
                 ) : (
                   <ul className="space-y-1.5">
                     {r.txs.slice(0, 8).map((t) => (
