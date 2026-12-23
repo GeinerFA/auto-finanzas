@@ -155,6 +155,12 @@ export const plannedExpenseSchema = z
     weekdaysOnly: v.frequency === "diario" ? v.weekdaysOnly : false,
   }));
 
+/** Cambiar el monto de un gasto planeado (en la unidad de su frecuencia). */
+export const plannedAmountSchema = z.object({
+  id: z.coerce.number().int().positive(),
+  amount: amountField,
+});
+
 /** Cuerpo que envía el Atajo de iOS. El monto puede venir como "₡12 500,00", "$25.99" o número. */
 export const applePayIngestSchema = z.object({
   merchant: z.string().trim().max(120).optional(),

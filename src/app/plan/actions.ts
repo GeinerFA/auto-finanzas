@@ -12,6 +12,7 @@ import { paymentDueDates } from "@/lib/plan";
 import {
   firstError,
   incomeSchema,
+  plannedAmountSchema,
   plannedExpenseSchema,
   plannedOccurrenceSchema,
   plannedPaymentSchema,
@@ -132,6 +133,26 @@ export async function unmarkPlannedPaid(_prev: FormState, formData: FormData): P
   if (await getDailyClose(row.localDate)) return { error: "El día del pago está cerrado. Reabrilo en el cierre." };
 
   await db.delete(transactions).where(eq(transactions.id, row.txId));
+  refresh();
+  revalidatePath("/cierre");
+  return { ok: true, savedAt: Date.now() };
+}
+
+/**
+ * Cambia el monto de un gasto planeado. Aplica a todos los meses (también a los pasados);
+ * los pagos ya marcados conservan su monto real.
+ */
+export async function updatePlannedAmount(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireSession();
+  const parsed = plannedAmountSchema.safeParse({ id: formData.get("id"), amount: formData.get("amount") });
+  if (!parsed.success) return { error: firstError(parsed.error) };
+  const v = parsed.data;
+  const updated = await db
+    .update(plannedExpenses)
+    .set({ amountMinor: v.amount })
+    .where(and(eq(plannedExpenses.id, v.id), eq(plannedExpenses.active, true)))
+    .returning({ id: plannedExpenses.id });
+  if (updated.length === 0) return { error: "El gasto planeado ya no existe" };
   refresh();
   revalidatePath("/cierre");
   return { ok: true, savedAt: Date.now() };

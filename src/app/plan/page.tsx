@@ -8,6 +8,7 @@ import { formatCRC } from "@/lib/money";
 import { daysInMonth, formatMonth, makeQuincena, monthKey, todayCR, ymd } from "@/lib/periods";
 import { amountInRange, describeSchedule, FREQUENCY_UNIT, scheduleDues } from "@/lib/plan";
 import { deactivatePlanned } from "./actions";
+import { EditPlannedAmount } from "./edit-amount";
 import { IncomeForm, PlannedForm } from "./forms";
 import { PaymentChecks } from "./payment-checks";
 
@@ -152,6 +153,12 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                     </div>
                     <div className="flex items-center gap-1">
                       <span className="text-sm font-medium whitespace-nowrap">{formatCRC(r.month)}</span>
+                      <EditPlannedAmount
+                        plannedId={r.id}
+                        name={r.name}
+                        amountMinor={r.amountMinor}
+                        unit={FREQUENCY_UNIT[r.frequency]}
+                      />
                       <form action={deactivatePlanned}>
                         <input type="hidden" name="id" value={r.id} />
                         <SubmitButton
