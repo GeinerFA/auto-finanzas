@@ -2,6 +2,7 @@ import { and, desc, eq, gt, isNotNull, lt, lte } from "drizzle-orm";
 import Link from "next/link";
 import { AnimatedCRC } from "@/components/animated-number";
 import { Icon } from "@/components/icons";
+import { LinkPending } from "@/components/link-pending";
 import { SubmitButton } from "@/components/submit-button";
 import { db } from "@/db";
 import { dailyCloses, transactions, type PaymentMethod } from "@/db/schema";
@@ -109,9 +110,10 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
   const cashCounted = close?.cashCountedMinor ?? null;
 
   return (
-    <div className="stagger space-y-4">
+    <div className="space-y-4">
       <header className="flex items-center justify-between">
-        <Link href={`/cierre?d=${addDays(day, -1)}`} className="btn-ghost px-3" aria-label="Día anterior">
+        <Link href={`/cierre?d=${addDays(day, -1)}`} className="btn-ghost relative px-3" aria-label="Día anterior">
+          <LinkPending />
           <Icon name="chevronLeft" />
         </Link>
         <div className="text-center">
@@ -119,7 +121,8 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
           <p className="text-sm text-muted capitalize">{day === today ? "Hoy, " : ""}{formatDayLong(day)}</p>
         </div>
         {day < today ? (
-          <Link href={`/cierre?d=${addDays(day, 1)}`} className="btn-ghost px-3" aria-label="Día siguiente">
+          <Link href={`/cierre?d=${addDays(day, 1)}`} className="btn-ghost relative px-3" aria-label="Día siguiente">
+            <LinkPending />
             <Icon name="chevronRight" />
           </Link>
         ) : (
@@ -184,7 +187,7 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
             <p className="text-sm text-muted">El día está cerrado. Tocá &quot;Editar día&quot; abajo para categorizar.</p>
           )}
           {pending.map((t) => (
-            <div key={t.id} className="animate-fade-up space-y-2 border-t border-line pt-3 first-of-type:border-0 first-of-type:pt-0">
+            <div key={t.id} className="space-y-2 border-t border-line pt-3 first-of-type:border-0 first-of-type:pt-0">
               <div className="flex justify-between gap-2">
                 <div className="min-w-0">
                   <p className="truncate font-medium">{t.merchant ?? "Sin comercio"}</p>

@@ -1,5 +1,5 @@
-/** Barra de avance: se llena al aparecer y cambia a ámbar al 80 % y a rojo al 100 %. */
-export function ProgressBar({ value, max, delay = 0 }: { value: number; max: number; delay?: number }) {
+/** Barra de avance: cambia a ámbar al 80 % y a rojo al 100 %. Solo se mueve cuando cambia el valor. */
+export function ProgressBar({ value, max }: { value: number; max: number }) {
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
   const color = value >= max ? "bg-bad" : value >= max * 0.8 ? "bg-warn" : "bg-brand";
   return (
@@ -11,8 +11,8 @@ export function ProgressBar({ value, max, delay = 0 }: { value: number; max: num
       aria-valuemax={100}
     >
       <div
-        className={`h-full origin-left animate-bar rounded-full transition-[width,background-color] duration-700 ease-(--ease-out-expo) ${color}`}
-        style={{ width: `${pct}%`, animationDelay: `${delay}ms` }}
+        className={`h-full rounded-full transition-[transform,background-color] duration-250 ease-(--ease-out-expo) ${color}`}
+        style={{ transform: `translateX(${pct - 100}%)` }}
       />
     </div>
   );

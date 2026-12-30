@@ -22,7 +22,7 @@ export function BottomNav() {
         {/* Indicador que se desliza al ítem activo */}
         <span
           aria-hidden
-          className="absolute top-1.5 h-12 rounded-2xl bg-brand/12 transition-[transform,opacity] duration-500 ease-(--ease-spring)"
+          className="absolute top-1.5 h-12 rounded-2xl bg-brand/12 transition-[transform,opacity] duration-200 ease-(--ease-out-expo)"
           style={{
             left: "0.5rem",
             width: "calc((100% - 1rem) / 4)",
@@ -37,11 +37,11 @@ export function BottomNav() {
               <Link
                 href={it.href}
                 aria-current={on ? "page" : undefined}
-                className={`flex h-12 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors duration-300 active:scale-95 ${
+                className={`flex h-12 flex-col items-center justify-center gap-0.5 text-[11px] transition duration-200 active:scale-95 ${
                   on ? "font-semibold text-brand" : "text-muted hover:text-ink"
                 }`}
               >
-                <span className={`transition-transform duration-300 ease-(--ease-spring) ${on ? "-translate-y-0.5 scale-110" : ""}`}>
+                <span className={`transition-transform duration-200 ease-(--ease-out-expo) ${on ? "-translate-y-0.5 scale-110" : ""}`}>
                   <Icon name={it.icon} className="size-6" strokeWidth={on ? 2.2 : 1.8} />
                 </span>
                 {it.label}

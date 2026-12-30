@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { AnimatedCRC } from "@/components/animated-number";
 import { Icon } from "@/components/icons";
+import { LinkPending } from "@/components/link-pending";
 import { ProgressBar } from "@/components/progress-bar";
 import { PushSetup } from "@/components/push-setup";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -79,7 +80,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const uncategorized = spentByCat.get(null) ?? 0;
 
   return (
-    <div className="stagger space-y-4">
+    <div className="space-y-4">
       <header className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <Image src="/logo.svg" alt="" width={40} height={40} priority unoptimized className="size-10 shrink-0 rounded-xl" />
@@ -109,10 +110,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             key={key}
             href={href}
             aria-current={view === key ? "page" : undefined}
-            className={`flex-1 rounded-lg py-1.5 text-center transition-colors ${
+            className={`relative flex-1 rounded-lg py-1.5 text-center transition-colors ${
               view === key ? "bg-brand/15 text-brand" : "text-muted hover:text-ink"
             }`}
           >
+            <LinkPending />
             {label}
           </Link>
         ))}
@@ -140,7 +142,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </div>
           )}
         </div>
-        {totalBudget > 0 && <ProgressBar value={spent} max={totalBudget} delay={150} />}
+        {totalBudget > 0 && <ProgressBar value={spent} max={totalBudget} />}
       </section>
 
       <Link href="/cierre" className="card-link group flex items-center justify-between">
@@ -178,7 +180,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </p>
         )}
         <div className="divide-y divide-line">
-          {rows.map((r, i) => (
+          {rows.map((r) => (
             <details key={r.id} className="acc group/acc">
               <summary className="-mx-2 rounded-xl px-2 py-2.5 transition-colors hover:bg-line/40">
                 <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
@@ -200,7 +202,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     {r.budget > 0 && ` / ${formatCRC(r.budget)}`}
                   </span>
                 </div>
-                {r.budget > 0 && <ProgressBar value={r.spent} max={r.budget} delay={200 + i * 60} />}
+                {r.budget > 0 && <ProgressBar value={r.spent} max={r.budget} />}
               </summary>
               <div className="pb-3 pl-5">
                 {r.txs.length === 0 ? (

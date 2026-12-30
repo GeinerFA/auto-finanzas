@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AnimatedCRC } from "@/components/animated-number";
 import { Icon } from "@/components/icons";
+import { LinkPending } from "@/components/link-pending";
 import { getDaySummaries, getUnclosedDays } from "@/lib/data";
 import { daysInMonth, formatDayLong, formatMonth, monthKey, parseYmd, todayCR, weekday, ymd } from "@/lib/periods";
 
@@ -36,9 +37,10 @@ export default async function DiasPage({ searchParams }: { searchParams: Promise
   const unclosedHere = withMovements.filter((d) => !summaries.get(d)?.closed && d < today).length;
 
   return (
-    <div className="stagger space-y-4">
+    <div className="space-y-4">
       <header className="flex items-center justify-between">
-        <Link href={`/cierre/dias?m=${shiftMonth(month, -1)}`} className="btn-ghost px-3" aria-label="Mes anterior">
+        <Link href={`/cierre/dias?m=${shiftMonth(month, -1)}`} className="btn-ghost relative px-3" aria-label="Mes anterior">
+          <LinkPending />
           <Icon name="chevronLeft" />
         </Link>
         <div className="text-center">
@@ -46,7 +48,8 @@ export default async function DiasPage({ searchParams }: { searchParams: Promise
           <p className="text-sm text-muted capitalize">{formatMonth(month)}</p>
         </div>
         {month < thisMonth ? (
-          <Link href={`/cierre/dias?m=${shiftMonth(month, 1)}`} className="btn-ghost px-3" aria-label="Mes siguiente">
+          <Link href={`/cierre/dias?m=${shiftMonth(month, 1)}`} className="btn-ghost relative px-3" aria-label="Mes siguiente">
+            <LinkPending />
             <Icon name="chevronRight" />
           </Link>
         ) : (
@@ -79,7 +82,7 @@ export default async function DiasPage({ searchParams }: { searchParams: Promise
           {Array.from({ length: lead }, (_, i) => (
             <span key={`lead-${i}`} />
           ))}
-          {days.map((d, i) => {
+          {days.map((d) => {
             const s = summaries.get(d);
             const future = d > today;
             const isToday = d === today;
@@ -116,8 +119,7 @@ export default async function DiasPage({ searchParams }: { searchParams: Promise
                 key={d}
                 href={`/cierre?d=${d}`}
                 aria-label={`${formatDayLong(d)}: ${s?.closed ? "cerrado" : hasTx ? "sin cerrar" : "sin movimientos"}`}
-                className={`${base} animate-fade-up transition hover:border-brand/60 active:scale-95`}
-                style={{ animationDelay: `${Math.min(i, 30) * 12}ms` }}
+                className={`${base} transition hover:border-brand/60 active:scale-95`}
               >
                 {content}
               </Link>

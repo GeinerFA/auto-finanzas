@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AnimatedCRC } from "@/components/animated-number";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Icon } from "@/components/icons";
+import { LinkPending } from "@/components/link-pending";
 import { ProgressBar } from "@/components/progress-bar";
 import { getActivePlanned, getCategories, getLinkableApplePay, getPlannedPayments, incomeForMonth } from "@/lib/data";
 import { formatCRC } from "@/lib/money";
@@ -71,13 +72,15 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   for (const r of rows) byCategory.set(r.categoryId, [...(byCategory.get(r.categoryId) ?? []), r]);
 
   return (
-    <div className="stagger space-y-4">
+    <div className="space-y-4">
       <header className="flex items-center justify-between">
-        <Link href={`/plan?m=${shiftMonth(month, -1)}`} className="btn-ghost px-3" aria-label="Mes anterior">
+        <Link href={`/plan?m=${shiftMonth(month, -1)}`} className="btn-ghost relative px-3" aria-label="Mes anterior">
+          <LinkPending />
           <Icon name="chevronLeft" />
         </Link>
         <h1 className="text-xl font-bold capitalize">Plan · {formatMonth(month)}</h1>
-        <Link href={`/plan?m=${shiftMonth(month, 1)}`} className="btn-ghost px-3" aria-label="Mes siguiente">
+        <Link href={`/plan?m=${shiftMonth(month, 1)}`} className="btn-ghost relative px-3" aria-label="Mes siguiente">
+          <LinkPending />
           <Icon name="chevronRight" />
         </Link>
       </header>
@@ -107,7 +110,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             </dd>
           </div>
         </dl>
-        {incomeMinor > 0 && <ProgressBar value={totalPlanned} max={incomeMinor} delay={150} />}
+        {incomeMinor > 0 && <ProgressBar value={totalPlanned} max={incomeMinor} />}
         <p className="text-center text-xs text-muted">
           Q1 ({q1.label}): {formatCRC(totalQ1)} · Q2 ({q2.label}): {formatCRC(totalQ2)}
         </p>
@@ -133,7 +136,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
               </p>
               <ul className="divide-y divide-line rounded-xl border border-line">
                 {items.map((r) => (
-                  <li key={r.id} className="flex animate-fade-up items-center justify-between gap-2 px-3 py-2 transition-colors hover:bg-line/30">
+                  <li key={r.id} className="flex items-center justify-between gap-2 px-3 py-2 transition-colors hover:bg-line/30">
                     <div className="min-w-0">
                       <p className="truncate text-sm">{r.name}</p>
                       <p className="text-xs text-muted">

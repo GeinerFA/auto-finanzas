@@ -110,9 +110,9 @@ export function DatePicker({
                   onClick={() => setValue(day)}
                   aria-pressed={selected}
                   aria-label={`${formatDayLong(day)}${repeated ? " (se repite)" : ""}`}
-                  className={`aspect-square rounded-lg text-sm transition-colors ${
+                  className={`aspect-square rounded-lg text-sm transition active:scale-95 ${
                     selected
-                      ? "animate-pop bg-brand font-semibold text-brand-ink"
+                      ? "bg-brand font-semibold text-brand-ink"
                       : repeated
                         ? "bg-brand/15 font-medium text-brand hover:bg-brand/25"
                         : "hover:bg-line/60"

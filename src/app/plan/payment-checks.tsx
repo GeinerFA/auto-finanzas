@@ -67,8 +67,8 @@ export function PaymentChecks({
   }
 
   return (
-    <div className="mt-1.5">
-      <div className="flex flex-wrap gap-1.5">
+    <div className="my-2">
+      <div className="flex flex-wrap gap-x-2 gap-y-4">
         {dues.map((d) =>
           d.paid ? (
             <ConfirmButton
@@ -81,7 +81,7 @@ export function PaymentChecks({
               disabled={unmarking}
               ariaLabel={`Desmarcar el pago del ${shortDay(d.date)} de ${name}`}
               tooltip={`Pagado ${formatCRC(d.paid.amountMinor)} el ${shortDay(d.paid.paidOn)}`}
-              className="flex min-h-7 items-center gap-1 rounded-full bg-good/15 px-2.5 text-xs font-medium text-good transition hover:bg-good/25 disabled:opacity-60"
+              className="tap-area flex min-h-7 items-center gap-1 rounded-full border border-transparent bg-good/15 px-2.5 text-xs font-medium text-good transition hover:bg-good/25 active:scale-[0.97] disabled:opacity-60"
             >
               <Icon name="check" className="size-3.5" strokeWidth={2.6} />
               {shortDay(d.date)}
@@ -92,7 +92,7 @@ export function PaymentChecks({
               type="button"
               onClick={() => open(d.date)}
               aria-label={`Marcar como pagado el ${shortDay(d.date)} de ${name}`}
-              className="flex min-h-7 items-center gap-1 rounded-full border border-line px-2.5 text-xs text-muted transition hover:border-brand hover:text-ink"
+              className="tap-area flex min-h-7 items-center gap-1 rounded-full border border-line px-2.5 text-xs text-muted transition hover:border-brand hover:text-ink active:scale-[0.97]"
             >
               <span className="size-3 rounded-full border border-current" />
               {shortDay(d.date)}

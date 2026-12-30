@@ -10,6 +10,9 @@ import { deleteTransaction, updateTransaction, type EditState } from "./actions"
 
 const METHODS: PaymentMethod[] = ["efectivo", "sinpe", "apple_pay", "tarjeta", "transferencia"];
 
+/** Igual que `duration-200` del cierre del editor. */
+const CLOSE_MS = 200;
+
 export type RowTx = {
   id: string;
   amountMinor: number;
@@ -39,6 +42,8 @@ export function TransactionRow({
   editable: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  // Sigue montado mientras se cierra, para que la salida también se vea.
+  const [mounted, setMounted] = useState(false);
   const [state, action, pending] = useActionState<EditState, FormData>(updateTransaction, {});
   const cat = categories.find((c) => c.id === tx.categoryId);
 
@@ -47,10 +52,16 @@ export function TransactionRow({
     if (state.ok) setOpen(false);
   }, [state.savedAt, state.ok]);
 
+  useEffect(() => {
+    if (open) return setMounted(true);
+    const timer = setTimeout(() => setMounted(false), CLOSE_MS);
+    return () => clearTimeout(timer);
+  }, [open]);
+
   const formId = `edit-${tx.id}`;
 
   return (
-    <li className="animate-fade-up py-2">
+    <li className="py-2">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate text-sm">
@@ -83,12 +94,13 @@ export function TransactionRow({
 
       {editable && (
         <div
-          className={`grid transition-[grid-template-rows,opacity] duration-300 ease-(--ease-out-expo) ${
-            open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+          inert={!open}
+          className={`grid transition-[grid-template-rows,opacity] ease-(--ease-out-expo) ${
+            open ? "grid-rows-[1fr] opacity-100 duration-250" : "grid-rows-[0fr] opacity-0 duration-200"
           }`}
         >
           <div className="overflow-hidden">
-            {open && (
+            {(open || mounted) && (
               <div className="mt-2 space-y-3 rounded-xl border border-line bg-bg/60 p-3">
                 <form id={formId} action={action} className="space-y-3">
                   <input type="hidden" name="id" value={tx.id} />
@@ -201,7 +213,7 @@ export function TransactionRow({
         </div>
       )}
 
-      {state.ok && state.savedAt && <SuccessToast key={state.savedAt} message="Movimiento actualizado" />}
+      {state.ok && state.savedAt && <SuccessToast savedAt={state.savedAt} message="Movimiento actualizado" />}
     </li>
   );
 }

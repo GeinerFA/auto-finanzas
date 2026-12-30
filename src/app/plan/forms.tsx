@@ -10,6 +10,16 @@ import { addPlanned, saveIncome, type FormState } from "./actions";
 
 export function IncomeForm({ month, current }: { month: string; current: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveIncome, {});
+  const [done, setDone] = useState(false);
+
+  // "Listo" confirma el guardado un momento y el botón vuelve a "Guardar".
+  useEffect(() => {
+    if (!state.ok) return;
+    setDone(true);
+    const timer = setTimeout(() => setDone(false), 2000);
+    return () => clearTimeout(timer);
+  }, [state.savedAt, state.ok]);
+
   return (
     <form action={action} className="flex items-end gap-2">
       <input type="hidden" name="month" value={month} />
@@ -17,12 +27,20 @@ export function IncomeForm({ month, current }: { month: string; current: string 
         <label className="label" htmlFor="income">
           Ingreso del mes (₡)
         </label>
-        <input id="income" name="amount" inputMode="decimal" defaultValue={current} required className="field" />
+        <input
+          id="income"
+          name="amount"
+          inputMode="decimal"
+          defaultValue={current}
+          onChange={() => setDone(false)}
+          required
+          className="field"
+        />
       </div>
       <button className="btn-primary min-w-24" disabled={pending}>
         {pending ? (
           <Spinner />
-        ) : state.ok ? (
+        ) : done ? (
           <span key={state.savedAt} className="flex animate-pop items-center gap-1">
             <Icon name="check" className="size-4" strokeWidth={2.6} /> Listo
           </span>
@@ -123,7 +141,7 @@ export function PlannedForm({ categories, today }: { categories: { id: number; n
           "Agregar gasto planeado"
         )}
       </button>
-      {state.ok && state.savedAt && <SuccessToast key={state.savedAt} message="Gasto planeado agregado" />}
+      {state.ok && state.savedAt && <SuccessToast savedAt={state.savedAt} message="Gasto planeado agregado" />}
     </form>
   );
 }

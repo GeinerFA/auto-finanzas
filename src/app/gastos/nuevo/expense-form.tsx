@@ -57,7 +57,7 @@ export function ExpenseForm({
   }, [state]);
 
   return (
-    <form ref={formRef} action={action} className="stagger space-y-5">
+    <form ref={formRef} action={action} className="space-y-5">
       {date && <input type="hidden" name="date" value={date} />}
       <input type="hidden" name="currency" value={currency} />
 
@@ -155,7 +155,7 @@ export function ExpenseForm({
         )}
       </button>
 
-      {state.ok && state.savedAt && <SuccessToast key={state.savedAt} message="Gasto guardado" />}
+      {state.ok && state.savedAt && <SuccessToast savedAt={state.savedAt} message="Gasto guardado" />}
     </form>
   );
 }

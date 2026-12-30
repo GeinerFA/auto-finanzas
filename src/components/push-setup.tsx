@@ -68,18 +68,22 @@ export function PushSetup({ vapidPublicKey }: { vapidPublicKey: string }) {
 
   async function disable() {
     setBusy(true);
+    setError(null);
     try {
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.getSubscription();
       if (sub) {
-        await fetch("/api/push/subscribe", {
+        const res = await fetch("/api/push/subscribe", {
           method: "DELETE",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ endpoint: sub.endpoint }),
         });
+        if (!res.ok) throw new Error("DELETE falló");
         await sub.unsubscribe();
       }
       setStatus("off");
+    } catch {
+      setError("No se pudieron desactivar las notificaciones. Revisá tu conexión y probá de nuevo.");
     } finally {
       setBusy(false);
     }
@@ -126,7 +130,7 @@ export function PushSetup({ vapidPublicKey }: { vapidPublicKey: string }) {
           Este navegador no soporta notificaciones push. En la Mac usá Chrome o Edge (Safari en Monterey no las soporta).
         </p>
       )}
-      {error && <p className="text-bad">{error}</p>}
+      {error && <p role="alert" className="text-bad">{error}</p>}
     </section>
   );
 }

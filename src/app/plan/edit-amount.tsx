@@ -88,7 +88,7 @@ export function EditPlannedAmount({
         </form>
       </dialog>
 
-      {state.ok && state.savedAt && <SuccessToast key={state.savedAt} message="Monto actualizado" />}
+      {state.ok && state.savedAt && <SuccessToast savedAt={state.savedAt} message="Monto actualizado" />}
     </>
   );
 }

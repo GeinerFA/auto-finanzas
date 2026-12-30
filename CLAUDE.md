@@ -126,6 +126,7 @@ npm run lint && npm run typecheck
 - Pantalla de carga: `src/components/page-skeleton.tsx`, usada por los `loading.tsx`.
 - Validar con Zod en el borde; nunca confiar en el cliente.
 - No guardar números de tarjeta ni de cuenta. Del Atajo solo se guarda comercio, monto, moneda y nombre de la tarjeta.
+- Movimiento: responde a lo que se toca, no decora la llegada. Las pantallas entran con un solo fundido corto; los montos solo cuentan cuando cambian. Menos de 300 ms, `transform`/`opacity`, y siempre con su versión para `prefers-reduced-motion` (`globals.css`). Los enlaces que solo cambian parámetros de la URL llevan `LinkPending`, porque ahí `loading.tsx` no aparece.
 - Sin emojis en la UI ni en los datos; para íconos de interfaz usar SVG inline.
 - Logo e íconos de la app salen **solo de `media/`**: para cambiarlos, reemplazar ahí y correr `npm run pwa:icons`. No usar `app/apple-icon.*` (compite con el ícono de iOS incrustado).
 - PWA según `PWA.md`: el service worker no cachea páginas ni datos (los montos siempre vienen frescos); al cambiar `offline.html` subir la versión de `CACHE` en `sw.js`.
