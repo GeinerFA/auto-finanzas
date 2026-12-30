@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { fxRates, transactions } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
+import { getDailyClose } from "@/lib/data";
 import { occurredAtForDay, todayCR } from "@/lib/periods";
 import { firstError, newExpenseSchema } from "@/lib/validation";
 
@@ -27,6 +28,7 @@ export async function createExpense(_prev: ExpenseState, formData: FormData): Pr
 
   const today = todayCR();
   const localDate = v.date ?? today;
+  if (await getDailyClose(localDate)) return { error: "El día está cerrado. Reabrilo en el cierre para agregar gastos." };
   const occurredAt = occurredAtForDay(localDate);
 
   await db.insert(transactions).values({

@@ -1,6 +1,7 @@
+import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { transactions } from "@/db/schema";
+import { dailyCloses, transactions } from "@/db/schema";
 import { latestFxRate } from "@/lib/data";
 import { toCRDate } from "@/lib/periods";
 import { bearerMatches } from "@/lib/session";
@@ -46,21 +47,28 @@ export async function POST(req: Request) {
 
   const fxRate = currency === "USD" ? await latestFxRate() : null;
 
-  const [row] = await db
-    .insert(transactions)
-    .values({
-      occurredAt,
-      localDate: toCRDate(occurredAt),
-      amountMinor: v.amount.minor,
-      currency,
-      fxRate,
-      method: "apple_pay",
-      merchant: v.merchant || null,
-      cardName: v.card || null,
-      source: "shortcut",
-      status: "pending",
-    })
-    .returning({ id: transactions.id });
+  const localDate = toCRDate(occurredAt);
 
-  return NextResponse.json({ ok: true, id: row?.id }, { status: 201 });
+  // Un cobro real no se rechaza: si su día ya estaba cerrado, se reabre para poder categorizarlo.
+  // Las dos operaciones van en una sola transacción.
+  const [[row], reopened] = await db.batch([
+    db
+      .insert(transactions)
+      .values({
+        occurredAt,
+        localDate,
+        amountMinor: v.amount.minor,
+        currency,
+        fxRate,
+        method: "apple_pay",
+        merchant: v.merchant || null,
+        cardName: v.card || null,
+        source: "shortcut",
+        status: "pending",
+      })
+      .returning({ id: transactions.id }),
+    db.delete(dailyCloses).where(eq(dailyCloses.date, localDate)).returning({ date: dailyCloses.date }),
+  ]);
+
+  return NextResponse.json({ ok: true, id: row?.id, reopened: reopened.length > 0 }, { status: 201 });
 }

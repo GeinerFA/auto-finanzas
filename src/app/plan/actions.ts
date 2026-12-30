@@ -76,6 +76,7 @@ export async function markPlannedPaid(_prev: FormState, formData: FormData): Pro
   if (!parsed.success) return { error: firstError(parsed.error) };
   const v = parsed.data;
   if (v.date > todayCR()) return { error: "La fecha de pago no puede ser futura" };
+  if (await getDailyClose(v.date)) return { error: "El día del pago está cerrado. Reabrilo en el cierre." };
 
   const [planned] = await db.select().from(plannedExpenses).where(eq(plannedExpenses.id, v.plannedId)).limit(1);
   if (!planned || !planned.active) return { error: "El gasto planeado ya no existe" };

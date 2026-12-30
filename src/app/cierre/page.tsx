@@ -19,8 +19,9 @@ import {
 import { formatCRC, formatMoney, METHOD_LABELS } from "@/lib/money";
 import { addDays, daysInMonth, formatDayLong, formatTimeCR, isYmd, monthKey, parseYmd, todayCR, ymd } from "@/lib/periods";
 import { scheduleDues } from "@/lib/plan";
-import { closeDay, reopenDay } from "./actions";
+import { reopenDay } from "./actions";
 import { CategorizeChips, type PlannedOption } from "./categorize-chips";
+import { CloseDayForm } from "./close-day-form";
 import { TransactionRow } from "./transaction-row";
 
 export const dynamic = "force-dynamic";
@@ -169,6 +170,9 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
       {pending.length > 0 && (
         <section className="card space-y-3 border-warn/50">
           <h2 className="font-semibold">Por categorizar ({pending.length})</h2>
+          {close && (
+            <p className="text-sm text-muted">El día está cerrado. Tocá &quot;Editar día&quot; abajo para categorizar.</p>
+          )}
           {pending.map((t) => (
             <div key={t.id} className="animate-fade-up space-y-2 border-t border-line pt-3 first-of-type:border-0 first-of-type:pt-0">
               <div className="flex justify-between gap-2">
@@ -181,12 +185,14 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
                 </div>
                 <p className="font-semibold whitespace-nowrap">{formatMoney(t.amountMinor, t.currency)}</p>
               </div>
-              <CategorizeChips
-                txId={t.id}
-                amountMinor={txCRC(t, rate)}
-                categories={categoryOptions}
-                planned={plannedOptions}
-              />
+              {!close && (
+                <CategorizeChips
+                  txId={t.id}
+                  amountMinor={txCRC(t, rate)}
+                  categories={categoryOptions}
+                  planned={plannedOptions}
+                />
+              )}
             </div>
           ))}
         </section>
@@ -263,27 +269,7 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
           </form>
         </section>
       ) : (
-        <form action={closeDay} className="card space-y-3">
-          <input type="hidden" name="date" value={day} />
-          <div>
-            <label className="label" htmlFor="cashCounted">
-              Efectivo en billetera (opcional)
-            </label>
-            <input id="cashCounted" name="cashCounted" inputMode="decimal" placeholder="₡" className="field" />
-            {expected && (
-              <p className="mt-1 text-xs text-muted">Esperado según el conteo anterior: {formatCRC(expected.amountMinor)}</p>
-            )}
-          </div>
-          <input name="note" placeholder="Nota del día (opcional)" maxLength={500} className="field" />
-          {pending.length > 0 && (
-            <p className="text-sm text-warn">Tenés {pending.length} movimiento(s) sin categoría.</p>
-          )}
-          <p className="text-xs text-muted">
-            Antes de cerrar podés corregir montos o métodos con el lápiz de cada movimiento. Después de cerrar, reabrí el
-            día para editar.
-          </p>
-          <SubmitButton pendingText="Cerrando…">Cerrar el día</SubmitButton>
-        </form>
+        <CloseDayForm key={day} day={day} expectedMinor={expected?.amountMinor ?? null} pendingCount={pending.length} />
       )}
     </div>
   );

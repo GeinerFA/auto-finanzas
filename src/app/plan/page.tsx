@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { AnimatedCRC } from "@/components/animated-number";
+import { ConfirmButton } from "@/components/confirm-button";
 import { Icon } from "@/components/icons";
 import { ProgressBar } from "@/components/progress-bar";
-import { SubmitButton } from "@/components/submit-button";
 import { getActivePlanned, getCategories, getLinkableApplePay, getPlannedPayments, incomeForMonth } from "@/lib/data";
 import { formatCRC } from "@/lib/money";
 import { daysInMonth, formatMonth, makeQuincena, monthKey, todayCR, ymd } from "@/lib/periods";
@@ -159,16 +159,17 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                         amountMinor={r.amountMinor}
                         unit={FREQUENCY_UNIT[r.frequency]}
                       />
-                      <form action={deactivatePlanned}>
-                        <input type="hidden" name="id" value={r.id} />
-                        <SubmitButton
-                          className="btn size-8 min-h-0 px-0 text-muted hover:bg-bad/10 hover:text-bad"
-                          ariaLabel={`Quitar ${r.name}`}
-                          pendingText=""
-                        >
-                          <Icon name="x" className="size-4" />
-                        </SubmitButton>
-                      </form>
+                      <ConfirmButton
+                        action={deactivatePlanned}
+                        fields={{ id: r.id }}
+                        title={`¿Quitar ${r.name}?`}
+                        message="Deja de contar en el plan de todos los meses. Los gastos ya registrados se conservan."
+                        confirmLabel="Quitar"
+                        className="btn size-8 min-h-0 px-0 text-muted hover:bg-bad/10 hover:text-bad"
+                        ariaLabel={`Quitar ${r.name}`}
+                      >
+                        <Icon name="x" className="size-4" />
+                      </ConfirmButton>
                     </div>
                   </li>
                 ))}

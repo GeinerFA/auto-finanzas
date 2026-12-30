@@ -36,6 +36,12 @@ async function editableDay(id: string): Promise<{ day: string } | { error: strin
   return { day: tx.localDate };
 }
 
+/** Violación de índice único en Postgres; Drizzle puede envolver el error original en `cause`. */
+function isUniqueViolation(err: unknown): boolean {
+  const e = err as { code?: string; cause?: { code?: string } } | null;
+  return e?.code === "23505" || e?.cause?.code === "23505";
+}
+
 export type EditState = { ok?: boolean; error?: string; savedAt?: number };
 
 export async function updateTransaction(_prev: EditState, formData: FormData): Promise<EditState> {
@@ -133,21 +139,27 @@ export async function linkToPlanned(_prev: EditState, formData: FormData): Promi
     if (await getDailyClose(previous.localDate)) {
       return { error: "El pago ya marcado está en un día cerrado. Reabrilo para reemplazarlo." };
     }
-    // Borrar el movimiento anterior borra también su pago (ON DELETE CASCADE).
-    await db.delete(transactions).where(eq(transactions.id, previous.txId));
   }
 
-  const inserted = await db
+  const link = db
     .insert(plannedPayments)
-    .values({ plannedExpenseId: planned.id, dueDate: v.dueDate, transactionId: v.id })
-    .onConflictDoNothing()
-    .returning({ id: plannedPayments.id });
-  if (inserted.length === 0) return { error: "Ese pago ya estaba marcado" };
-
-  await db
+    .values({ plannedExpenseId: planned.id, dueDate: v.dueDate, transactionId: v.id });
+  const confirm = db
     .update(transactions)
     .set({ categoryId: planned.categoryId, status: "confirmed", countsAsOwn: true })
     .where(eq(transactions.id, v.id));
+  try {
+    // Todo o nada (`batch` es una transacción): si ligar falla, el movimiento anterior no se pierde.
+    if (previous) {
+      // Borrar el movimiento anterior borra también su pago (ON DELETE CASCADE).
+      await db.batch([db.delete(transactions).where(eq(transactions.id, previous.txId)), link, confirm]);
+    } else {
+      await db.batch([link, confirm]);
+    }
+  } catch (err) {
+    if (isUniqueViolation(err)) return { error: "Ese pago ya estaba marcado" };
+    throw err;
+  }
   refresh();
   return { ok: true, savedAt: Date.now() };
 }
@@ -160,13 +172,15 @@ export async function deleteTransaction(formData: FormData) {
   refresh();
 }
 
-export async function closeDay(formData: FormData) {
+export async function closeDay(_prev: EditState, formData: FormData): Promise<EditState> {
   await requireSession();
-  const v = closeDaySchema.parse({
+  const parsed = closeDaySchema.safeParse({
     date: formData.get("date"),
     cashCounted: formData.get("cashCounted") || undefined,
     note: formData.get("note") || undefined,
   });
+  if (!parsed.success) return { error: firstError(parsed.error) };
+  const v = parsed.data;
   await db
     .insert(dailyCloses)
     .values({ date: v.date, cashCountedMinor: v.cashCounted, note: v.note })
@@ -175,6 +189,7 @@ export async function closeDay(formData: FormData) {
       set: { cashCountedMinor: v.cashCounted, note: v.note, closedAt: new Date() },
     });
   refresh();
+  return { ok: true, savedAt: Date.now() };
 }
 
 export async function reopenDay(formData: FormData) {

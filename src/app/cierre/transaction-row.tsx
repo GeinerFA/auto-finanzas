@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { Icon, Spinner } from "@/components/icons";
-import { SubmitButton } from "@/components/submit-button";
+import { ConfirmButton } from "@/components/confirm-button";
 import { SuccessToast } from "@/components/toast";
 import type { Currency, PaymentMethod } from "@/db/schema";
 import { formatMoney, METHOD_LABELS } from "@/lib/money";
@@ -171,17 +171,17 @@ export function TransactionRow({
                 </form>
 
                 <div className="flex gap-2">
-                  {/* Borrar va en su propio form (no se pueden anidar forms). */}
-                  <form action={deleteTransaction}>
-                    <input type="hidden" name="id" value={tx.id} />
-                    <SubmitButton
-                      className="btn border border-bad/30 px-3 text-bad hover:bg-bad/10"
-                      ariaLabel="Borrar movimiento"
-                      pendingText=""
-                    >
-                      <Icon name="trash" className="size-4" />
-                    </SubmitButton>
-                  </form>
+                  <ConfirmButton
+                    action={deleteTransaction}
+                    fields={{ id: tx.id }}
+                    title="¿Borrar este movimiento?"
+                    message={`${tx.merchant ?? cat?.name ?? METHOD_LABELS[tx.method]}, ${formatMoney(tx.amountMinor, tx.currency)}. No se puede deshacer.`}
+                    confirmLabel="Borrar"
+                    className="btn border border-bad/30 px-3 text-bad hover:bg-bad/10"
+                    ariaLabel="Borrar movimiento"
+                  >
+                    <Icon name="trash" className="size-4" />
+                  </ConfirmButton>
                   <button type="button" onClick={() => setOpen(false)} className="btn-ghost flex-1">
                     Cancelar
                   </button>

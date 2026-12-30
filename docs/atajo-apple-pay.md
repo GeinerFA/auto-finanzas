@@ -36,6 +36,7 @@ Solo **comercio, monto, moneda y nombre de la tarjeta**. Nunca números de tarje
 - La moneda se deduce del monto: si trae `$` o `USD` se guarda en dólares; si no, en colones.
   También podés mandar `"currency": "USD"` o `"CRC"` explícito.
 - Los dólares se convierten con el último tipo de cambio guardado.
+- Si el día del gasto ya estaba cerrado, se reabre para que lo categoricés y lo volvás a cerrar.
 - `date` (ISO 8601) es opcional; si no viene, se usa la hora en que llega.
 
 ## Probar sin el iPhone
@@ -47,7 +48,7 @@ curl -X POST https://TU-DOMINIO/api/ingest/apple-pay \
   -d '{"merchant":"Automercado","amount":"₡12 500,00","card":"BAC Visa"}'
 ```
 
-Respuesta esperada: `{"ok":true,"id":"…"}` (HTTP 201). Luego aparece en `/cierre` como pendiente.
+Respuesta esperada: `{"ok":true,"id":"…","reopened":false}` (HTTP 201). Luego aparece en `/cierre` como pendiente.
 
 ## Problemas comunes
 

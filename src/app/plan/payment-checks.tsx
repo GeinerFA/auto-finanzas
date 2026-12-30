@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
+import { ConfirmButton } from "@/components/confirm-button";
 import { Icon, Spinner } from "@/components/icons";
 import type { PaymentMethod } from "@/db/schema";
 import { formatCRC, METHOD_LABELS } from "@/lib/money";
@@ -70,20 +71,21 @@ export function PaymentChecks({
       <div className="flex flex-wrap gap-1.5">
         {dues.map((d) =>
           d.paid ? (
-            <form key={d.date} action={unmarkAction}>
-              <input type="hidden" name="plannedId" value={plannedId} />
-              <input type="hidden" name="dueDate" value={d.date} />
-              <button
-                type="submit"
-                disabled={unmarking}
-                aria-label={`Desmarcar el pago del ${shortDay(d.date)} de ${name}`}
-                title={`Pagado ${formatCRC(d.paid.amountMinor)} el ${shortDay(d.paid.paidOn)}`}
-                className="flex min-h-7 items-center gap-1 rounded-full bg-good/15 px-2.5 text-xs font-medium text-good transition hover:bg-good/25 disabled:opacity-60"
-              >
-                <Icon name="check" className="size-3.5" strokeWidth={2.6} />
-                {shortDay(d.date)}
-              </button>
-            </form>
+            <ConfirmButton
+              key={d.date}
+              action={unmarkAction}
+              fields={{ plannedId, dueDate: d.date }}
+              title="¿Desmarcar este pago?"
+              message={`Se borra el gasto de ${name} por ${formatCRC(d.paid.amountMinor)} del ${shortDay(d.paid.paidOn)}. No se puede deshacer.`}
+              confirmLabel="Desmarcar"
+              disabled={unmarking}
+              ariaLabel={`Desmarcar el pago del ${shortDay(d.date)} de ${name}`}
+              tooltip={`Pagado ${formatCRC(d.paid.amountMinor)} el ${shortDay(d.paid.paidOn)}`}
+              className="flex min-h-7 items-center gap-1 rounded-full bg-good/15 px-2.5 text-xs font-medium text-good transition hover:bg-good/25 disabled:opacity-60"
+            >
+              <Icon name="check" className="size-3.5" strokeWidth={2.6} />
+              {shortDay(d.date)}
+            </ConfirmButton>
           ) : (
             <button
               key={d.date}

@@ -123,7 +123,7 @@ export const closeDaySchema = z.object({
       if (!s) return null;
       const v = parseAmountToMinor(s);
       if (v === null) {
-        ctx.addIssue({ code: "custom", message: "Monto inválido" });
+        ctx.addIssue({ code: "custom", message: "El efectivo no es un monto válido" });
         return z.NEVER;
       }
       return v;
