@@ -35,7 +35,13 @@
   --animate-toast: toast 2.4s var(--ease-out-expo) both;
   --animate-shake: shake 0.4s ease-in-out;
   --animate-draw: draw 0.45s 0.15s var(--ease-out-expo) both;
+  --animate-skeleton: skeleton 0.2s 0.15s ease-out both;
 
+  @keyframes skeleton {
+    from {
+      opacity: 0;
+    }
+  }
   @keyframes page-in {
     from {
       opacity: 0;

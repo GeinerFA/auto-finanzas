@@ -29,20 +29,30 @@ export const dynamic = "force-dynamic";
 const METHOD_ORDER: PaymentMethod[] = ["apple_pay", "efectivo", "sinpe", "tarjeta", "transferencia"];
 
 /** Efectivo esperado = último conteo anterior − efectivo gastado desde entonces hasta `day`. */
-async function expectedCash(day: string, fallbackRate: string | null) {
-  const [prev] = await db
-    .select()
+async function expectedCash(day: string) {
+  const lastCounted = and(lt(dailyCloses.date, day), isNotNull(dailyCloses.cashCountedMinor));
+  // La fecha del último conteo va como subconsulta para pedir el conteo y los gastos a la vez.
+  const lastCountedDate = db
+    .select({ date: dailyCloses.date })
     .from(dailyCloses)
-    .where(and(lt(dailyCloses.date, day), isNotNull(dailyCloses.cashCountedMinor)))
+    .where(lastCounted)
     .orderBy(desc(dailyCloses.date))
     .limit(1);
+  const [[prev], spent, fallbackRate] = await Promise.all([
+    db.select().from(dailyCloses).where(lastCounted).orderBy(desc(dailyCloses.date)).limit(1),
+    db
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.method, "efectivo"),
+          gt(transactions.localDate, lastCountedDate),
+          lte(transactions.localDate, day),
+        ),
+      ),
+    latestFxRate(),
+  ]);
   if (!prev || prev.cashCountedMinor === null) return null;
-  const spent = await db
-    .select()
-    .from(transactions)
-    .where(
-      and(eq(transactions.method, "efectivo"), gt(transactions.localDate, prev.date), lte(transactions.localDate, day)),
-    );
   const total = spent.reduce((s, t) => s + txCRC(t, fallbackRate), 0);
   return { fromDate: prev.date, amountMinor: prev.cashCountedMinor - total };
 }
@@ -56,7 +66,7 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
   const monthStart = ymd(year, month, 1);
   const monthEnd = ymd(year, month, daysInMonth(year, month));
 
-  const [txs, categories, close, rate, unclosed, planned, payments] = await Promise.all([
+  const [txs, categories, close, rate, unclosed, planned, payments, expected] = await Promise.all([
     getTransactionsInRange(day, day),
     getCategories(),
     getDailyClose(day),
@@ -64,6 +74,7 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
     getUnclosedDays(today),
     getActivePlanned(),
     getPlannedPayments(monthStart, monthEnd),
+    expectedCash(day),
   ]);
 
   // Pagos planeados del mes del día, para usar un movimiento (ej. de Apple Pay) como uno de ellos.
@@ -86,7 +97,6 @@ export default async function CierrePage({ searchParams }: { searchParams: Promi
   // Otros días pendientes; se sugiere el más antiguo primero (así el efectivo esperado cuadra en orden).
   const otherUnclosed = unclosed.filter((u) => u !== day);
   const nextUnclosed = otherUnclosed.at(-1);
-  const expected = await expectedCash(day, rate);
   const categoryOptions = categories.map((c) => ({ id: c.id, name: c.name }));
 
   const pending = txs.filter((t) => t.status === "pending");

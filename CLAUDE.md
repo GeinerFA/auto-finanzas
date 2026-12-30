@@ -122,6 +122,8 @@ npm run lint && npm run typecheck
 - Nombre de la app: **Auto Finanzas** (manifest `name`; `short_name`: "AutoFinanzas"). UI y textos en **español de Costa Rica** (voseo: "Registrá", "Revisá").
 - Mobile-first: diseñar primero para iPhone; respetar `env(safe-area-inset-*)`.
 - Mutaciones con **Server Actions** + `revalidatePath`. API routes solo para auth (OAuth), cron, webhook y push.
+- Consultas de página en paralelo (`Promise.all`). Las que varias funciones repiten en una misma visita van con `cache` de React en `src/lib/data.ts`; `getDailyClose` no, porque las acciones deben leer siempre el estado actual del cierre.
+- Pantalla de carga: `src/components/page-skeleton.tsx`, usada por los `loading.tsx`.
 - Validar con Zod en el borde; nunca confiar en el cliente.
 - No guardar números de tarjeta ni de cuenta. Del Atajo solo se guarda comercio, monto, moneda y nombre de la tarjeta.
 - Sin emojis en la UI ni en los datos; para íconos de interfaz usar SVG inline.

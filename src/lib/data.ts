@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, gte, isNull, lt, lte } from "drizzle-orm";
+import { cache } from "react";
 import { db } from "@/db";
 import {
   budgets,
@@ -20,10 +21,12 @@ export async function getCategories() {
   return db.select().from(categories).where(eq(categories.active, true)).orderBy(asc(categories.sort));
 }
 
-export async function latestFxRate(): Promise<string | null> {
+// `cache` evita repetir la misma consulta dentro de una misma visita; no guarda nada entre visitas.
+
+export const latestFxRate = cache(async (): Promise<string | null> => {
   const [row] = await db.select({ rate: fxRates.rate }).from(fxRates).orderBy(desc(fxRates.date)).limit(1);
   return row?.rate ?? null;
-}
+});
 
 export async function getTransactionsInRange(start: string, end: string) {
   return db
@@ -49,8 +52,8 @@ export function ownCRC(
 }
 
 /** Pagos hechos de gastos planeados con `due_date` en [start, end], con el monto real (CRC) del movimiento. */
-export async function getPlannedPayments(start: string, end: string) {
-  const rows = await db
+export const getPlannedPayments = cache(async (start: string, end: string) => {
+  const rowsQuery = db
     .select({
       plannedExpenseId: plannedPayments.plannedExpenseId,
       dueDate: plannedPayments.dueDate,
@@ -59,14 +62,14 @@ export async function getPlannedPayments(start: string, end: string) {
     .from(plannedPayments)
     .innerJoin(transactions, eq(transactions.id, plannedPayments.transactionId))
     .where(and(gte(plannedPayments.dueDate, start), lte(plannedPayments.dueDate, end)));
-  const rate = await latestFxRate();
+  const [rows, rate] = await Promise.all([rowsQuery, latestFxRate()]);
   return rows.map((r) => ({
     plannedExpenseId: r.plannedExpenseId,
     dueDate: r.dueDate,
     paidOn: r.tx.localDate,
     amountMinor: ownCRC(r.tx, rate),
   }));
-}
+});
 
 /**
  * Movimientos de Apple Pay de [start, end] que todavía no son el pago de ningún gasto planeado:
@@ -114,13 +117,13 @@ export async function incomeForMonth(month: string): Promise<{ amountMinor: numb
   return row ? { amountMinor: row.amountMinor, fromMonth: row.month } : null;
 }
 
-export async function getActivePlanned() {
+export const getActivePlanned = cache(async () => {
   return db
     .select()
     .from(plannedExpenses)
     .where(eq(plannedExpenses.active, true))
     .orderBy(asc(plannedExpenses.categoryId), asc(plannedExpenses.name));
-}
+});
 
 /**
  * Presupuesto por categoría para una quincena:
